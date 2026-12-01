@@ -1547,6 +1547,8 @@
       else if (e.key === "Tab") { e.preventDefault(); (document.activeElement === $("lb-x") ? $("lb-in") : $("lb-x")).focus(); }
       return;
     }
+    // 한글 등을 조합하는 중의 키는 단축키로 보지 않아요(그사이 포커스를 옮기면 조합 중이던 글자가 한 번 더 들어가요).
+    if (e.isComposing || e.keyCode === 229) return;
     const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
     if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -1559,18 +1561,41 @@
     else if (e.key === "Escape" && !$("me-panel").hidden) closeMe(true);
     else if (e.key === "Escape" && e.target.id === "sq") e.target.blur();
   });
-  $("sq").addEventListener("input", (e) => {
-    state.sq = e.target.value;
+  // 검색칸(전체 검색, 공략·영상·질문·용어 안에서 찾기)은 모두 이걸로 묶어요. get은 지금 찾은 말, run은 새 말로 찾기.
+  // 한글처럼 IME로 글자를 조합하는 중에 엔터로 칸을 떠나거나(blur) 칸의 값을 다시 쓰면, 조합이 끝날 때
+  // 조합 중이던 글자가 한 번 더 들어가요(「넘버락」+엔터 → 「넘버락락」). 그래서
+  // - 조합 중 엔터(isComposing, keyCode 229)는 그냥 돌아가요. 조합이 끝난 뒤의 엔터만 onEnter로 가요.
+  // - 조합 중 input은 찾기를 미뤄요(잠깐 멈추면 찾아요). compositionend에서 바로 한 번 찾아요.
+  // - 찾을 때 칸의 값은 건드리지 않고, 이미 찾은 말과 같으면 다시 그리지 않아요.
+  let composingIn = null;
+  function searchBox(id, get, run, onEnter) {
+    const el = $(id);
+    let timer = 0;
+    const fire = () => { clearTimeout(timer); if (el.value !== get()) run(el.value); };
+    el.addEventListener("compositionstart", () => { composingIn = el; clearTimeout(timer); });
+    el.addEventListener("compositionend", () => { composingIn = null; fire(); });
+    el.addEventListener("blur", () => { if (composingIn === el) composingIn = null; });
+    el.addEventListener("input", (e) => {
+      clearTimeout(timer);
+      if (e.isComposing || composingIn === el) timer = setTimeout(fire, 300);
+      else fire();
+    });
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229 || composingIn === el) return;
+      if (onEnter) onEnter(e);
+    });
+  }
+  searchBox("sq", () => state.sq, (v) => {
+    state.sq = v;
     clearTimeout(sqTimer);
     sqTimer = setTimeout(() => {
       // 전체 검색은 모든 자료에서 찾아요. 사이트 판은 처음 찾을 때 자료를 모두 받아요.
       if (state.sq.trim()) withParts(NEED.search, () => { if (state.sq.trim()) showSearch(state.view === "search"); });
       else if (state.view === "search") endSearch();
     }, 120);
-  });
+  }, (e) => e.target.blur());
   // 검색창에 들어가면 검색할 자료를 미리 받기 시작해요(실패는 실제로 찾을 때 알려요).
   $("sq").addEventListener("focus", () => { if (LAZY) NEED.search.forEach((p) => fetchPart(p).catch(() => {})); });
-  $("sq").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
   $("lib-tabs").addEventListener("keydown", (e) => {
     const fwd = e.key === "ArrowRight", bk = e.key === "ArrowLeft";
     if (!fwd && !bk) return;
@@ -1581,14 +1606,8 @@
     withParts(needOf("lib-" + next), () => $("lt-" + next).focus());
   });
 
-  $("faq-q").addEventListener("input", (e) => {
-    state.faqQ = e.target.value;
-    renderFaq();
-  });
-  $("g-q").addEventListener("input", (e) => {
-    state.gQ = e.target.value;
-    withParts(["gsearch"], renderGuides);
-  });
+  searchBox("faq-q", () => state.faqQ, (v) => { state.faqQ = v; renderFaq(); });
+  searchBox("g-q", () => state.gQ, (v) => { state.gQ = v; withParts(["gsearch"], renderGuides); });
   $("g-cats").addEventListener("click", (e) => {
     const b = e.target.closest("[data-g-cat]");
     if (!b) return;
@@ -1638,20 +1657,14 @@
   });
   $("lb-x").addEventListener("click", closeZoom);
   $("lb").addEventListener("click", (e) => { if (e.target === $("lb") || e.target === $("lb-in")) closeZoom(); });
-  $("word-q").addEventListener("input", (e) => {
-    state.wordQ = e.target.value;
-    renderWords();
-  });
+  searchBox("word-q", () => state.wordQ, (v) => { state.wordQ = v; renderWords(); });
   $("chips").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
     if (!b) return;
     state.cat = b.dataset.cat;
     renderVideos();
   });
-  $("q").addEventListener("input", (e) => {
-    state.q = e.target.value;
-    renderVideos();
-  });
+  searchBox("q", () => state.q, (v) => { state.q = v; renderVideos(); });
   $("sort").addEventListener("click", () => {
     state.newest = !state.newest;
     renderVideos();
