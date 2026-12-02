@@ -2,22 +2,36 @@
   const CATS = ["전체", "가이드", "시스템", "제작·생활", "직업·마법", "사냥터·지역", "파티·토벌", "PvP", "이벤트", "꾸밈", "소식"];
   const S = GUIDE.stageNames;
   const C = GUIDE.classNames;
-  const MENUS = [["today", "오늘"], ["intro", "입문 코스"], ["kb", "백과"], ["lib", "자료실"]];
-  const VIEWS = ["pick", "today", "intro", "kb", "lib", "search"];
+  const MENUS = [["me", "내 캐릭터"], ["hunt", "사냥터"], ["quest", "퀘스트"], ["calc", "계산기"], ["guide", "가이드"]];
+  // 화면(v-<이름>). intro·kb(직업·주제)·lib(디스코드 공략·영상·질문·용어·패치)는 「가이드」 메뉴 아래예요.
+  const VIEWS = ["pick", "me", "hunt", "quest", "calc", "guide", "intro", "kb", "lib", "search"];
+  const MENU_OF = { me: "me", hunt: "hunt", quest: "quest", calc: "calc", guide: "guide", intro: "guide", kb: "guide", lib: "guide" };
   const LIBS = [["guides", "디스코드 공략"], ["videos", "영상 도감"], ["faq", "질문 모음"], ["words", "용어 사전"], ["news", "패치 기록"]];
+  // 가이드 하위 탭: [주소, 이름]
+  const GTABS = [["guide", "가이드 홈"], ["intro", "입문 코스"], ["topics", "직업·주제"], ...LIBS.map(([k, n]) => ["lib-" + k, n])];
+  // 사냥터 도감 구간 칩: 승급 전은 레벨 구간, 그 뒤는 승급 단계
+  const BANDS = [["all", "전체"], ["b1", "Lv 1~29"], ["b2", "Lv 30~69"], ["b3", "Lv 70~98"], ["s0", "Lv 99"], ["s1", "1차"], ["s2", "2차"], ["s3", "3차"], ["s4", "4차"], ["s5", "5차"]];
+  const BAND_NAME = Object.fromEntries(BANDS);
+  const BAND_LV = { b1: [1, 29], b2: [30, 69], b3: [70, 98] };
   const LIB_NAME = Object.fromEntries(LIBS);
   const CIRC = ["", "①", "②", "③", "④", "⑤"];
   const MOBILE = matchMedia("(max-width: 720px)");
+  // 이 너비 아래에서는 검색칸이 아이콘으로 접혀요(CSS와 같은 값).
+  const FOLD = matchMedia("(max-width: 960px)");
   const CLASS_VIDEOS = ["1eXWNbVvjZ0", "sIKdeChAtow", "wYOEp9sTzI8", "J_bcvfiHu2I", "vQQO3bMAWB0", "cj8RONghN7U"];
   const PREF = "bonghwang-guide:v4";
   const OLD_PREFS = ["bonghwang-guide:v3", "bonghwang-videos:v2"];
   const CHECK_KEY = "bonghwang-guide:checks:v1";
   const INTRO_LEAD = "메이플스토리 월드에서 옛 바람의나라를 다시 연 서버 「신바람: 봉황」의 공략이에요(넥슨 바람의나라 클래식과는 다른 곳이에요). 공식 디스코드 공지·공략 글·질문게시판·채팅과 공식 유튜브 영상을 모아, 가장 최근 공지를 먼저 따라 정리했어요.";
   // 옛 주소(탭·섹션 id) → 새 자리. "주소#요소"면 그 요소로 가요.
+  // 2026-12-01 메뉴(오늘 · 입문 코스 · 백과 · 자료실)와 그 전 탭 구조의 주소를 모두 받아요.
   const LEGACY = {
-    start: "intro-1", grow: "today", daily: "today", stageview: "today#t-goal", checklist: "today#t-todo",
-    class: "k-class", disc: "k-class#disc", gear: "kb-gear", quests: "kb-grade", route99: "intro-4#route99", where: "kb",
-    faq: "lib-faq", words: "lib-words", guides: "lib-guides", "g-all": "lib-guides#g-all", videos: "lib-videos", news: "lib-news",
+    today: "me", start: "intro-1", grow: "me", daily: "me", stageview: "me#t-goal", checklist: "me#t-todo",
+    class: "k-class", disc: "k-class#disc", gear: "topics#kbs-gear", quests: "quest-grade", route99: "intro-4#route99", where: "quest",
+    kb: "quest", "kb-all": "quest", "kb-daily": "quest-daily", "kb-grade": "quest-grade", "kb-raid": "quest-raid", "kb-craft": "quest-craft",
+    "kb-life": "quest-life", "kb-move": "quest-move", "kb-pvp": "quest-pvp", "kb-event": "quest-event", "kb-quest": "quest-etc",
+    "kb-gear": "topics#kbs-gear", "kb-money": "topics#kbs-money", "kb-class": "topics#kbs-class",
+    lib: "guide", faq: "lib-faq", words: "lib-words", guides: "lib-guides", "g-all": "lib-guides#g-all", videos: "lib-videos", news: "lib-news",
     "t-classes": "intro-2", "t-keys": "intro-3", "t-cmds": "intro-3",
   };
 
@@ -26,7 +40,13 @@
   const KB = CONTENT.kb;
   const KB_BY = Object.fromEntries(KB.map((c) => [c.key, c]));
   const GROUP_NAME = Object.fromEntries(CONTENT.kbGroups);
-  // 받는 곳. 사이트 판은 처음에 체크리스트에 걸린 카드만 있고, 백과 자료를 받으면 모두 채워요.
+  // 퀘스트 도감 종류: [주소 키, where.json kind, 화면 이름]
+  const QKINDS = CONTENT.questKinds;
+  const QKIND_SLUG = Object.fromEntries(QKINDS.map(([s, k]) => [k, s]));
+  const QKIND_NAME = Object.fromEntries(QKINDS.map(([s, , n]) => [s, n]));
+  const GROUNDS = CONTENT.grounds;
+  const GROUND_BY = Object.fromEntries(GROUNDS.map((g) => [g.key, g]));
+  // 받는 곳. 사이트 판은 처음에 체크리스트에 걸린 카드만 있고, 퀘스트 도감 자료(kb 묶음)를 받으면 모두 채워요.
   const WHERE_BY = {};
   const fillWhere = () => KB.forEach((c) => { if (c.w) WHERE_BY[c.key] = { ...c.w, key: c.key, name: c.title }; });
   fillWhere();
@@ -37,8 +57,13 @@
   });
 
   const state = {
-    view: "today", cls: "전사", stage: 0, picked: false, introStep: 1,
-    kbGroup: "all", kbClass: null, kbOpen: new Set(), lib: "guides",
+    view: "me", cls: "전사", stage: 0, picked: false, introStep: 1,
+    // 내 캐릭터 값(안 넣었으면 null). 승급한 캐릭터의 레벨은 99로 봐요(myLv).
+    lv: null, hp: null, mp: null, theme: "dark", meEdit: false,
+    huntBand: "all", huntCls: "all", huntParty: "all", huntMine: false, huntQ: "", huntOpen: new Set(),
+    questKind: "all", questMine: false, questQ: "",
+    calcCls: null, calcStage: 0, calcHp: null, calcMp: null, calcRate: null,
+    kbClass: null, kbOpen: new Set(), lib: "guides",
     back: null, sq: "", preSearch: null, sMore: new Set(),
     cat: "전체", q: "", newest: true, open: new Set(), all: false, mine: false, others: new Set(),
     faqQ: "", faqTopic: "전체", wordQ: "",
@@ -59,14 +84,28 @@
   const GUIDE_BY_ID = Object.fromEntries(GUIDES.map((g) => [g.id, g]));
   const guideHash = (h) => (/^g\d{15,20}$/.test(h) && GUIDE_BY_ID[h.slice(1)] ? h.slice(1) : null);
 
+  // 자료 나무에서 화면에 보이는 글자만 모아요(검색용). 키·단계·직업 같은 표시용이 아닌 칸은 건너뛰어요.
+  const SKIPK = new Set(["t", "key", "id", "tone", "min", "st", "cls", "arg", "list", "wide", "open", "g", "sec", "until", "group", "kind", "sure", "i", "search", "thumb", "url", "images", "imageOnly", "date", "range", "cat", "level", "stage", "pick", "who", "faq", "guides", "videos", "rel", "picks", "quests", "req", "party"]);
+  function deepText(o, out) {
+    out = out || [];
+    if (o == null) return out;
+    if (typeof o === "string") out.push(o);
+    else if (Array.isArray(o)) o.forEach((x) => deepText(x, out));
+    else if (typeof o === "object") for (const [k, v] of Object.entries(o)) if (!SKIPK.has(k)) deepText(v, out);
+    return out;
+  }
+  const norm = (s) => s.toLowerCase().replace(/\s+/g, "");
+
   /* ---------- 나눠 불러오기 ----------
-     사이트 판은 영상·백과·질문·용어·입문·디스코드 공략·패치 자료를 묶음별 json으로 나눠 두고, 그 화면을 열 때 받아요.
+     사이트 판은 영상·퀘스트 도감·사냥터 도감·질문·용어·입문·디스코드 공략·패치 자료를 묶음별 json으로 나눠 두고, 그 화면을 열 때 받아요.
      받기 전에는 겉만 있는 자리표시(키·제목·id 등)가 있고, 받은 묶음을 같은 자리에 합쳐요. 아티팩트 판은 처음부터 모두 있어요. */
-  const PARTS = ["kb", "faq", "words", "intro", "gmeta", "guides", "gsearch", "videos", "news"];
+  const PARTS = ["kb", "faq", "words", "intro", "gmeta", "guides", "gsearch", "videos", "news", "hunt"];
   // 묶음을 합친 뒤 할 일(아티팩트 판은 시작할 때 모두 해요)
   const PART_INIT = {
     kb() {
       fillWhere();
+      // 퀘스트 도감 안에서 찾기용 글자(이름·NPC·위치·조건·보상·하는 법)
+      KB.forEach((c) => { if (c.w) c.search = norm(bare(deepText([c.title, c.w, c.once, c.blocks]).join(" "))); });
       // 체크리스트에 걸린 카드는 그 줄의 단계 범위로 강조해요(모든 단계에 걸치면 강조하지 않아요).
       KB.forEach((c) => {
         const cs = CHECK_OF[c.key];
@@ -80,6 +119,9 @@
         d.search = [d.title, d.lede, d.cat, d.stage, ...d.bullets.map(bulletText)].join(" ").toLowerCase();
       });
     },
+    hunt() {
+      GROUNDS.forEach((g) => { g.search = norm(bare(deepText([g.name, g.region, g.sum, g.enter, g.route, g.mobs, g.drops, g.exp, g.tips, g.conflict, g.recs]).join(" "))); });
+    },
     faq() { CONTENT.faq.forEach((f, i) => { f.i = i; f.search = (plain(f.q) + " " + plain(f.a) + " " + f.topic).toLowerCase(); }); },
     words() {
       CONTENT.words.forEach((w, i) => { w.i = i; w.search = (w.term + " " + w.aka.join(" ") + " " + plain(w.text)).toLowerCase(); });
@@ -88,9 +130,9 @@
   };
   // 화면마다 먼저 받아 둘 묶음
   const NEED = {
-    intro: ["intro"], kb: ["kb", "faq", "gmeta"],
+    intro: ["intro"], kb: ["kb", "faq", "gmeta"], hunt: ["hunt"],
     guides: ["gmeta", "guides"], videos: ["videos"], faq: ["faq"], words: ["words"], news: ["news"],
-    search: ["kb", "intro", "faq", "words", "gmeta", "guides", "videos", "news"],
+    search: ["kb", "intro", "faq", "words", "gmeta", "guides", "videos", "news", "hunt"],
   };
   const HAVE = new Set(LAZY ? [] : PARTS);
   if (!LAZY) PARTS.forEach((p) => PART_INIT[p] && PART_INIT[p]());
@@ -144,7 +186,7 @@
       retryLoad = () => withParts(need, fn);
       loadNote("fail");
       // 처음 여는 주소의 자료를 못 받았으면 빈 화면 대신 첫 화면을 보여 줘요.
-      if (VIEWS.every((v) => $("v-" + v).hidden)) go(state.picked ? "today" : "pick");
+      if (VIEWS.every((v) => $("v-" + v).hidden)) go(state.picked ? "me" : "pick");
     });
     return true;
   }
@@ -155,7 +197,8 @@
     if (LEGACY[h]) h = LEGACY[h].split("#")[0];
     let m;
     if (/^intro/.test(h)) return NEED.intro;
-    if (/^(kb|k-|wh-)/.test(h)) return NEED.kb;
+    if (/^(hunt|h-)/.test(h)) return NEED.hunt;
+    if (/^(quest|topics|kb|k-|wh-)/.test(h)) return NEED.kb;
     if ((m = /^lib(?:-(\w+))?$/.exec(h))) return libNeed(m[1] || state.lib);
     if (guideHash(h)) return libNeed("guides");
     if (byId[h]) return NEED.videos;
@@ -220,10 +263,47 @@
     if (Number.isInteger(saved.stage) && saved.stage >= 0 && saved.stage < S.length) state.stage = saved.stage;
     if (Number.isInteger(saved.intro) && saved.intro >= 1 && saved.intro <= 5) state.introStep = saved.intro;
     state.picked = saved.picked === true;
+    // 레벨·체력·마력·화면 밝기는 2026-12-02에 더한 칸이에요. 옛 저장값에는 없으니 없는 대로 둬요(같은 키 v4를 이어 써요).
+    const num = (v, max) => (Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : null);
+    state.lv = num(saved.lv, 99) || null;
+    state.hp = num(saved.hp, 1e9);
+    state.mp = num(saved.mp, 1e9);
+    state.theme = saved.theme === "light" ? "light" : "dark";
   }
   function save() {
-    writeJSON(PREF, { cls: state.cls, stage: state.stage, picked: state.picked, intro: state.introStep });
+    writeJSON(PREF, { cls: state.cls, stage: state.stage, picked: state.picked, intro: state.introStep, lv: state.lv, hp: state.hp, mp: state.mp, theme: state.theme });
   }
+  function applyTheme() {
+    const light = state.theme === "light";
+    if (light) document.documentElement.setAttribute("data-theme", "light"); else document.documentElement.removeAttribute("data-theme");
+    const b = $("theme-btn");
+    b.setAttribute("aria-pressed", String(light));
+    b.setAttribute("aria-label", light ? "어두운 화면으로 바꾸기" : "밝은 화면으로 바꾸기");
+    b.title = light ? "어두운 화면으로" : "밝은 화면으로";
+  }
+
+  /* ---------- 내 캐릭터 값: 숫자 읽기·쓰기 ---------- */
+  // "150000", "150,000", "15만", "1.2억"을 읽어요. 빈칸은 null, 못 읽는 글자는 undefined(그대로 둬요).
+  function parseNum(v) {
+    const t = String(v).replace(/[,\s]/g, "");
+    if (!t) return null;
+    const m = /^(\d+(?:\.\d+)?)(만|억)?$/.exec(t);
+    if (!m) return undefined;
+    const n = Number(m[1]) * (m[2] === "만" ? 1e4 : m[2] === "억" ? 1e8 : 1);
+    return Number.isFinite(n) ? Math.round(n) : undefined;
+  }
+  const fmtN = (n) => Math.round(n).toLocaleString("ko-KR");
+  // 150000 → 15만, 65000 → 6.5만, 2400000 → 240만, 120000000 → 1.2억, 2500000000000 → 2.5조
+  function man(n) {
+    const t = (x) => String(Math.round(x * 100) / 100);
+    if (n >= 1e12) return t(n / 1e12) + "조";
+    if (n >= 1e8) return t(n / 1e8) + "억";
+    if (n >= 1e4) return t(n / 1e4) + "만";
+    return fmtN(n);
+  }
+  // 승급한 캐릭터는 레벨 99. 승급 전인데 레벨을 안 넣었으면 null.
+  const myLv = () => (state.stage > 0 ? 99 : state.lv);
+  const nodata = (t) => `<span class="nodata">${t || "자료에 없음"}</span>`;
 
   /* Checklist: daily checks reset at 0시 KST, weekly checks on Monday 0시 KST */
   const kstNow = () => new Date(Date.now() + 9 * 3600 * 1000);
@@ -422,7 +502,7 @@
   function groundTips() {
     const t = CONTENT.today.groundTips;
     const rows = t.table.rows.filter((r) => !stHit(r));
-    return `<h4 class="kc-k">${t.sum}</h4>${tableHtml({ ...t.table, rows })}<p class="tnote">지금 단계(${S[state.stage]}) 줄은 위 「갈 사냥터」 칸에 있어요.</p>`;
+    return `<h4 class="kc-k">${t.sum}</h4>${tableHtml({ ...t.table, rows })}<p class="tnote">지금 단계(${S[state.stage]}) 줄은 아래 「지금 단계 자세히 › 갈 사냥터」 칸에 있어요. 사냥터마다 한 줄씩 보려면 <a href="#hunt" data-tab-go="hunt">사냥터 도감</a>.</p>`;
   }
   function rewardTb(b) {
     const R = CONTENT.today.reward;
@@ -432,11 +512,11 @@
   function classPick() {
     return `<div class="classpick" role="group" aria-label="직업 고르기">${C.map((c) =>
       `<button class="opt" type="button" data-cls="${c}" aria-pressed="${state.picked && c === state.cls}">${c}</button>`).join("")}</div>
-      <p class="tnote">고르면 「오늘」과 백과가 그 직업에 맞춰 바뀌어요. 위쪽 「내 캐릭터」에서 언제든 바꿀 수 있어요.</p>`;
+      <p class="tnote">고르면 「내 캐릭터」 화면과 도감이 그 직업에 맞춰 바뀌어요. 위쪽 「내 캐릭터」에서 언제든 바꿀 수 있어요.</p>`;
   }
   function introDone() {
-    return `<div class="introdone"><p>입문 코스는 여기까지예요. 매일은 「오늘」에서 내 단계 할 일을 챙기고, 궁금한 건 위 검색창이나 백과에서 찾아요.</p>
-      <div class="filter-row"><button class="btn" type="button" data-nav="kb">백과 둘러보기</button><button class="btn" type="button" data-nav="lib-faq">질문 모음 보기</button></div></div>`;
+    return `<div class="introdone"><p>입문 코스는 여기까지예요. 매일은 「내 캐릭터」에서 오늘 할 일과 갈 사냥터를 챙기고, 궁금한 건 위 검색창이나 도감에서 찾아요.</p>
+      <div class="filter-row"><button class="btn" type="button" data-nav="hunt">사냥터 도감</button><button class="btn" type="button" data-nav="quest">퀘스트 도감</button><button class="btn" type="button" data-nav="lib-faq">질문 모음</button></div></div>`;
   }
 
   function checkCard(g, title, items) {
@@ -446,6 +526,8 @@
       if (!sec) { sec = { name: c.sec, items: [] }; secs.push(sec); }
       sec.items.push(c);
     });
+    // 레벨이 모자라 아직 못 하는 줄은 그 묶음 맨 아래로 보내요(승급 전 캐릭터가 레벨을 넣었을 때만).
+    secs.forEach((x) => { x.items = [...x.items.filter((c) => !needLv(c)), ...x.items.filter(needLv)]; });
     const all = secs.flatMap((x) => x.items);
     const seen = new Set();
     const done = all.filter((c) => bucket(g)[c.id]).length;
@@ -453,7 +535,7 @@
     const body = all.length
       ? secs.map((x) => `<p class="ck-sec">${esc(x.name)}</p><ul class="ck-list">${x.items.map((c) => {
           const on = !!bucket(g)[c.id];
-          return `<li><label class="chk${on ? " on" : ""}"><input type="checkbox" data-check="${c.id}" data-g="${g}"${on ? " checked" : ""}><span>${c.text}</span></label>${whereLine(c, seen)}</li>`;
+          return `<li><label class="chk${on ? " on" : ""}"><input type="checkbox" data-check="${c.id}" data-g="${g}"${on ? " checked" : ""}><span>${c.text}${needLv(c) ? ` <span class="tag none">레벨 ${needLv(c)}부터</span>` : ""}</span></label>${whereLine(c, seen)}</li>`;
         }).join("")}</ul>`).join("")
       : `<p class="ck-empty">이 단계에 해당하는 항목이 없어요.</p>`;
     return `<div class="ck-card" data-ck="${g}">
@@ -463,6 +545,11 @@
       ${body}
     </div>`;
   }
+  // 이 체크리스트 줄을 하려면 필요한 레벨(내 레벨이 모자랄 때만 숫자, 아니면 0)
+  function needLv(c) {
+    const k = KB_BY[CONTENT.checkWhere[c.id] || c.id], lv = myLv();
+    return k && k.req && k.req.lv && lv != null && lv < k.req.lv ? k.req.lv : 0;
+  }
   function checklist() {
     freshen();
     const today = checks.day;
@@ -471,7 +558,7 @@
       <div class="ck-meta"><span class="step">${S[state.stage]}</span><span>기준 · 직업과 상관없이 같아요 · 오늘 ${short(today)}(한국 시간)</span>
         ${storageOK ? "" : `<span class="warnline">이 브라우저는 저장이 막혀 있어 새로 고치면 체크가 지워져요.</span>`}</div>
       <div class="ck-grid">${checkCard("day", "오늘", items)}${checkCard("week", "이번 주", items)}</div>
-      <p class="tnote">승급을 바꾸면 그 단계 항목으로 바뀌어요. 낮은 단계 일퀘 중에도 계속 받을 수 있는 게 있어요(예: 선비족 소탕은 1차 이상). ${chip("notice", "공지")} 줄마다 「받는 곳」은 누구(NPC) · 어디예요. 모든 퀘스트·제작·이동의 받는 곳은 <a href="#kb" data-tab-go="kb">백과</a>에 카드로 모았어요.</p>
+      <p class="tnote">승급을 바꾸면 그 단계 항목으로 바뀌어요. 낮은 단계 일퀘 중에도 계속 받을 수 있는 게 있어요(예: 선비족 소탕은 1차 이상). ${chip("notice", "공지")} 줄마다 「받는 곳」은 누구(NPC) · 어디예요. 모든 퀘스트·제작·이동의 받는 곳은 <a href="#quest" data-tab-go="quest">퀘스트 도감</a>에 모았어요.</p>
     </div>`;
   }
   function updateCheckCard(g) {
@@ -483,7 +570,7 @@
     cardEl.querySelector(".ck-bar span").style.width = (boxes.length ? Math.round((done / boxes.length) * 100) : 0) + "%";
   }
 
-  /* Where: 받는 곳 (백과 카드의 뼈대) */
+  /* Where: 받는 곳 (퀘스트 도감 줄의 뼈대) */
   function sureBadge(w) {
     if (w.sure === "유저 답") return `<span class="wb wb-user" title="운영진 자료에는 없고 유저 답만 있어요">유저 답</span>`;
     if (w.sure === "확인 필요") return `<span class="wb wb-diff" title="자료끼리 달라요. 카드를 펼치면 무엇이 다른지 보여요">자료끼리 다름</span>`;
@@ -516,7 +603,7 @@
         <p><b>하는 법</b>${w.how ? w.how : `<span class="wh-nodata">자료에 없음</span>`}</p>
         ${w.conflict ? `<p class="diff"><b>자료끼리 다른 점</b>${w.conflict}</p>` : ""}
         <p><b>출처</b>${w.src}</p>
-        <button class="linkbtn" type="button" data-where-go="${key}">백과 카드에서 모두 보기 →</button>
+        <button class="linkbtn" type="button" data-where-go="${key}">퀘스트 도감에서 모두 보기 →</button>
       </div></details>
     </div>`;
   }
@@ -524,16 +611,28 @@
 
   /* ---------- 처음 들어온 화면: 내 캐릭터 고르기 ---------- */
   let pickTouched = { cls: false, stage: false };
+  // 레벨·체력·마력 입력 칸. 값은 state에서 읽어 채우고, 치는 동안에는 칸을 다시 그리지 않아요(statInput).
+  function statFields(pre) {
+    const v = (n) => (n == null ? "" : String(n));
+    const up = state.stage > 0;
+    return `<div class="fields">
+      <label class="field">레벨<input id="${pre}-lv" data-stat="lv" type="text" inputmode="numeric" autocomplete="off" placeholder="${up ? "99" : "1~99"}" value="${up ? "" : v(state.lv)}"${up ? " disabled" : ""}></label>
+      <label class="field">체력<input id="${pre}-hp" data-stat="hp" type="text" inputmode="numeric" autocomplete="off" placeholder="장비 뺀 값" value="${v(state.hp)}"></label>
+      <label class="field">마력<input id="${pre}-mp" data-stat="mp" type="text" inputmode="numeric" autocomplete="off" placeholder="장비 뺀 값" value="${v(state.mp)}"></label>
+    </div>`;
+  }
   function renderPick() {
     const on = (k, v) => pickTouched[k] && state[k] === v;
     $("b-pick").innerHTML = `<div class="pick-card">
-      <div class="pick-top"><span class="seal" aria-hidden="true">鳳</span><div><p class="eyebrow">신바람:봉황 · 처음 하는 분을 위한 공략</p><h1>봉황 길잡이</h1></div></div>
-      <p class="lead">내 캐릭터를 고르면 오늘 할 일, 다음 승급까지 할 일, 갈 사냥터와 장비를 그 단계에 맞춰 보여 드려요.</p>
+      <div class="pick-top"><span class="seal" aria-hidden="true">鳳</span><div><p class="eyebrow">신바람:봉황 · 내 캐릭터에 맞춘 도감</p><h1>봉황 길잡이</h1></div></div>
+      <p class="lead">내 캐릭터를 넣으면 지금 갈 사냥터, 다음 승급까지 남은 양, 오늘 할 일, 내 직업 소식을 그에 맞춰 보여 드려요.</p>
       <div class="pick-q"><span class="pick-k" id="pk-cls">직업</span><div class="me-opts" role="group" aria-labelledby="pk-cls">${C.map((c) =>
         `<button class="opt" type="button" data-pick-cls="${c}" aria-pressed="${on("cls", c)}">${c}<small>${esc(GUIDE.classes[c].role)}</small></button>`).join("")}</div></div>
       <div class="pick-q"><span class="pick-k" id="pk-st">승급 단계</span><div class="me-opts" role="group" aria-labelledby="pk-st">${S.map((s, i) =>
         `<button class="opt" type="button" data-pick-stage="${i}" aria-pressed="${on("stage", i)}">${s}</button>`).join("")}</div></div>
-      <button class="btn primary pick-go" type="button" data-pick-go>${state.cls} · ${S[state.stage]}${ro(S[state.stage])} 오늘 할 일 보기 →</button>
+      <div class="pick-q"><span class="pick-k">레벨 · 체력 · 마력 <small style="font-weight:400">(비워 둬도 돼요)</small></span>${statFields("pk")}
+        <p class="save-note">고른 값은 이 브라우저에만 저장돼요. 체력·마력은 장비를 뺀 값(채팅 <code>/승급</code>에 나오는 값)을 넣어요. 「15만」처럼 써도 돼요.</p></div>
+      <button class="btn primary pick-go" type="button" data-pick-go>${state.cls} · ${S[state.stage]}${ro(S[state.stage])} 시작하기 →</button>
       <div class="pick-alt">
         <button class="pick-new" type="button" data-pick-new><b>막 시작했어요</b><span>입문 코스에서 서버 소개, 직업 고르기, 처음 30분, 1~99 사냥 루트를 순서대로 봐요.</span></button>
         <button class="linkbtn" type="button" data-pick-skip>고르지 않고 기본값(전사 · ~99)으로 둘러보기</button>
@@ -542,7 +641,7 @@
     </div>`;
   }
 
-  /* ---------- 오늘 ---------- */
+  /* ---------- 내 캐릭터(처음 화면) ---------- */
   function foldBox(f) {
     const [first, ...rest] = f.blocks;
     const head = first && first.t === "h" ? first : null;
@@ -556,7 +655,7 @@
       <p class="sub">${R.sub}</p>
       ${row ? `<dl class="rw-line"><dt>${R.head[1]}</dt><dd>${row.c[1]}</dd><dt>${R.head[2]}</dt><dd>${row.c[2]}</dd><dt>대돌격</dt><dd>S / A / B / C / 실패 = ${row.c[3]} · 장소 ${row.c[4]}</dd></dl>` : `<p class="note">토벌과 대돌격은 1차 승급부터 할 수 있어요.</p>`}
       <p class="tnote">${R.note}</p>
-      <p class="tnote">모든 단계 보상과 하는 법은 <a href="#k-tb" data-where-go="tb">토벌 카드</a> · <a href="#k-dg" data-where-go="dg">대돌격 카드</a>에 있어요.</p>
+      <p class="tnote">모든 단계 보상과 하는 법은 퀘스트 도감의 <a href="#k-tb" data-where-go="tb">토벌</a> · <a href="#k-dg" data-where-go="dg">대돌격</a> 줄에 있어요.</p>
     </div></details>`;
   }
   function nextPreview() {
@@ -577,7 +676,119 @@
     const rows = CONTENT.news.slice(0, 3).map(([d, its]) => `<li><span class="d">${d.replace("-", ".")}</span><ul>${its.slice(0, 2).map((t) => `<li>${t}</li>`).join("")}${its.length > 2 ? `<li class="more"><a href="#n-${d}" data-tab-go="lib-news#n-${d}">이날 ${its.length - 2}개 더 보기</a></li>` : ""}</ul></li>`).join("");
     return `<ol class="newsmini">${rows}</ol><button class="linkbtn" type="button" data-tab-go="lib-news">패치 기록 전체 보기 →</button>`;
   }
-  function renderToday() {
+
+  /* 사냥터 추천: content_dex.py의 recs(레벨 구간 또는 승급 단계, 직업, w=1 많이 꼽힌 곳·2 대안·3 이름만 나온 곳) 가운데 내 캐릭터에 맞는 것 */
+  function recFor(g) {
+    const lv = myLv();
+    let best = null;
+    for (const r of g.recs || []) {
+      if (r.cls && !r.cls.includes(state.cls)) continue;
+      if (r.st) { if (state.stage === 0 || state.stage < r.st[0] || state.stage > r.st[1]) continue; }
+      else if (state.stage !== 0 || lv == null || lv < r.lv[0] || lv > r.lv[1]) continue;
+      if (!best || r.w < best.w || (r.w === best.w && r.cls && !best.cls)) best = r;
+    }
+    return best;
+  }
+  function recGrounds() {
+    return GROUNDS.map((g, i) => ({ g, r: recFor(g), i })).filter((x) => x.r)
+      .sort((a, b) => a.r.w - b.r.w || (b.r.cls ? 1 : 0) - (a.r.cls ? 1 : 0) || a.i - b.i).slice(0, 4);
+  }
+  // 내 구간 칩: 승급했으면 그 단계, 승급 전이면 레벨 구간(레벨을 안 넣었으면 null)
+  function myBand() {
+    if (state.stage > 0) return "s" + state.stage;
+    const lv = state.lv;
+    return lv == null ? null : lv >= 99 ? "s0" : lv >= 70 ? "b3" : lv >= 30 ? "b2" : "b1";
+  }
+  function partyTag(g) { return g.party ? `<span class="tag">${g.party === "둘 다" ? "혼자·파티" : g.party}</span>` : ""; }
+  function pkTag(g) { return g.pk === true ? `<span class="tag pk">PK</span>` : ""; }
+  function huntCard() {
+    const recs = recGrounds();
+    const band = myBand();
+    const more = `<button class="linkbtn more" type="button" data-nav="${band ? "hunt-" + band : "hunt"}">사냥터 도감 →</button>`;
+    if (state.stage === 0 && state.lv == null) {
+      return `<div class="dcard" id="dc-hunt"><h3>지금 갈 사냥터${more}</h3>
+        <p class="note">레벨을 넣으면 그 레벨에 맞는 곳을 골라 드려요. 99까지는 봉황의두루마리가 보내 주는 곳을 따라가는 게 기본이에요. ${chip("notice", "공지")}</p>
+        <div class="filter-row">${["b1", "b2", "b3", "s0"].map((b) => `<button class="btn small" type="button" data-nav="hunt-${b}">${BAND_NAME[b]} 사냥터</button>`).join("")}</div></div>`;
+    }
+    const who = state.stage > 0 ? `${state.cls} · ${S[state.stage]}` : `${state.cls} · Lv ${state.lv}`;
+    return `<div class="dcard" id="dc-hunt"><h3>지금 갈 사냥터 <small>${who} 기준</small>${more}</h3>
+      ${recs.length ? `<div class="rec">${recs.map(({ g, r }) => `<button class="rec-i" type="button" data-hunt-go="${g.key}">
+        <b>${g.name}</b><span class="why">${r.why}${r.w >= 2 ? " · 대안" : ""}</span><span class="dx-tags">${r.cls ? `<span class="tag fit">${state.cls}</span>` : ""}${partyTag(g)}${pkTag(g)}</span></button>`).join("")}</div>`
+        : `<p class="note">이 구간에 꼽힌 사냥터가 자료에 없어요. 사냥터 도감에서 구간을 넓혀 보세요.</p>`}
+      <p class="tnote">디스코드·영상에서 많이 꼽힌 곳 순서예요. 누르면 사냥터 도감에서 가는 길과 팁이 펼쳐져요.</p></div>`;
+  }
+  // 승급 조건(content_dex.PROMO): 직업 cls가 to 단계로 올라갈 때
+  const promoOf = (cls, to) => CONTENT.promo.find((p) => p.cls === cls && p.to === to);
+  const KIND_NOTE = { "조건": "공지 조건", "칼승": "칼승(최소) 기준", "풀체": "풀승(끝까지) 기준", "권장": "권장" };
+  function reqBar(q, cur) {
+    const head = `<b>${q.stat} ${man(q.v)}</b> <span class="tag${q.kind === "조건" ? " fit" : ""}">${KIND_NOTE[q.kind]}</span>${q.src}`;
+    if (cur == null) return `<div class="pg"><div class="pg-h"><span>${head}</span><span class="num">지금 ${q.stat}을 안 넣었어요</span></div><div class="pg-t"><span style="width:0%"></span></div>${q.note ? `<div class="pg-n">${q.note}</div>` : ""}</div>`;
+    const pct = Math.max(0, Math.min(100, Math.floor((cur / q.v) * 100))), left = q.v - cur;
+    return `<div class="pg${left <= 0 ? " done" : ""}" data-pct="${pct}"><div class="pg-h"><span>${head}</span><span class="num">${fmtN(cur)} / ${fmtN(q.v)} (${pct}%)</span></div>
+      <div class="pg-t"><span style="width:${pct}%"></span></div>
+      <div class="pg-n">${left > 0 ? `<b>${fmtN(left)}</b> 남았어요(${man(left)})` : `<b>채웠어요</b>`}${q.note ? ` · ${q.note}` : ""}</div></div>`;
+  }
+  function promoCard() {
+    const s = state.stage, cls = state.cls;
+    const more = `<button class="linkbtn more" type="button" data-nav="calc">승급 계산기 →</button>`;
+    if (s >= S.length - 1) return `<div class="dcard" id="dc-promo"><h3>다음 승급까지${more}</h3><p class="note">5차(존좌)가 지금 마지막 승급이에요. 6차 승급이 예고됐어요(시기 미정). ${chip("notice", "공지 11-29")}</p></div>`;
+    const to = s + 1, p = promoOf(cls, to), t = titleOf(cls, to);
+    const lv = myLv();
+    const lvBar = s === 0 && lv != null && lv < 99
+      ? `<div class="pg" data-pct="${Math.floor((lv / 99) * 100)}"><div class="pg-h"><span><b>레벨 99</b> <span class="tag fit">공지 조건</span></span><span class="num">Lv ${lv} / 99</span></div><div class="pg-t"><span style="width:${Math.floor((lv / 99) * 100)}%"></span></div><div class="pg-n"><b>${99 - lv}</b> 레벨 남았어요. 승급은 레벨 99부터예요.</div></div>` : "";
+    const bars = p.reqs.map((q) => reqBar(q, q.stat === "체력" ? state.hp : state.mp)).join("");
+    return `<div class="dcard" id="dc-promo"><h3>다음 승급까지 <small>${S[to]}${t ? ` · ${esc(t)}` : ""}</small>${p.check ? chip("check", "확인 필요") : ""}${more}</h3>
+      ${lvBar}${bars || `<p class="note">${nodata("체력·마력 기준이 자료에 없음")}</p>`}
+      ${p.note ? `<p class="tnote">${p.note}</p>` : ""}
+      <p class="tnote"><b>내는 것</b> ${CONTENT.promoItems[to]}</p></div>`;
+  }
+  function todoCard() {
+    const T = CONTENT.today;
+    return `<div class="dcard wide" id="dc-todo"><h3 id="t-todo">${T.head.text} <small>${S[state.stage]} 기준 · 할 수 있는 것 먼저</small><button class="linkbtn more" type="button" data-nav="quest-daily">퀘스트 도감 →</button></h3>
+      ${T.head.sub ? `<p class="sub">${T.head.sub}</p>` : ""}
+      ${checklist()}</div>`;
+  }
+  // 최근 패치 가운데 내 직업(직업 이름·칭호·마법 이름)이나 내 단계(「N차」, 승급 전은 레벨 조건)를 말한 줄
+  function myNews() {
+    const k = GUIDE.classes[state.cls];
+    const words = new Set([state.cls, ...k.titles.filter(Boolean)]);
+    [...k.stages.flatMap((st) => st.spells.map(([n]) => n)), ...k.loose.map(([n]) => n)].forEach((n) => n.split(/[·\s,]+/).forEach((w) => { if (w.length >= 3) words.add(w.replace(/['’].*$/, "")); }));
+    const ws = [...words].filter((w) => w.length >= 2);
+    const s = state.stage, out = [];
+    for (const [d, items] of CONTENT.news) {
+      for (const t of items) {
+        const text = bare(t);
+        let why = ws.some((w) => text.includes(w)) ? "직업" : "";
+        if (!why) {
+          if (s === 0) { if (/승급 전|레벨 ?\d+|99/.test(text)) why = "단계"; }
+          else for (const m of text.matchAll(/(\d)(?:[~·](\d))?차/g)) { const a = Number(m[1]), b = m[2] ? Number(m[2]) : a; if (a <= s && s <= b) { why = "단계"; break; } }
+        }
+        if (why) out.push({ d, t, why });
+      }
+    }
+    return out;
+  }
+  function newsCard() {
+    const all = myNews(), rows = all.slice(0, 5);
+    const more = `<button class="linkbtn more" type="button" data-nav="lib-news">패치 기록 →</button>`;
+    return `<div class="dcard" id="dc-news"><h3>내 직업 소식 <small>${state.cls} · ${S[state.stage]}</small>${more}</h3>
+      ${rows.length ? `<ul class="mini">${rows.map((r) => `<li><span class="d">${r.d.replace("-", ".")}</span><span class="tag${r.why === "직업" ? " fit" : ""}">${r.why === "직업" ? state.cls : S[state.stage]}</span> ${r.t}</li>`).join("")}</ul>${all.length > rows.length ? `<p class="tnote">최근 패치에서 ${all.length}줄을 찾았어요. 나머지는 패치 기록에 있어요.</p>` : ""}`
+        : `<p class="note">최근 패치에 ${state.cls}이나 ${S[state.stage]} 단계를 따로 말한 줄이 없어요.</p>`}
+      <button class="linkbtn" type="button" data-tab-go="k-class">${state.cls} 직업 페이지 →</button></div>`;
+  }
+  function meStats() {
+    const lv = myLv();
+    const one = (k, v, f) => (v == null ? `<span class="stat none">${k} 안 넣음</span>` : `<span class="stat">${k}<b>${f ? f(v) : v}</b></span>`);
+    return one("레벨", lv) + one("체력", state.hp, fmtN) + one("마력", state.mp, fmtN);
+  }
+  function meCards() { return huntCard() + promoCard() + todoCard() + newsCard(); }
+  // 값을 치는 동안에는 입력 칸을 그대로 두고 카드와 요약 줄만 다시 그려요.
+  function renderMeCards() {
+    if (state.view !== "me" || !$("me-cards")) return;
+    $("me-cards").innerHTML = meCards();
+    $("me-stats").innerHTML = meStats();
+  }
+  function renderMe() {
     const s = state.stage, cls = state.cls, g = GUIDE.stages[s], k = GUIDE.classes[cls], ks = k.stages[s], title = titleOf(cls, s);
     const T = CONTENT.today;
     const unsure = k.unsure.includes(s) ? ` ${chip("check", "확인 필요")}` : "";
@@ -593,22 +804,30 @@
         ? `<span>${os.spells.map(([n]) => esc(n)).join(" · ")}</span>`
         : `<span class="none">자료에 나온 새 마법 없음</span>`}</div>`;
     }).join("");
-    $("b-today").innerHTML = `
-      <div class="th">
-        <div class="th-top"><h2 class="th-name"><span class="me-seal" aria-hidden="true">鳳</span>${cls} · ${S[s]}${title ? ` <em>${title}${unsure}</em>` : ""}</h2>
-          <button class="btn small" type="button" data-me-open>내 캐릭터 바꾸기</button></div>
+    const empty = state.hp == null && state.mp == null && (s > 0 || state.lv == null);
+    $("b-me").innerHTML = `
+      <div class="me-top">
+        <div class="me-id"><h2 class="th-name"><span class="me-seal" aria-hidden="true">鳳</span>${cls} · ${S[s]}${title ? ` <em>${title}${unsure}</em>` : ""}</h2>
+          <div class="me-stats" id="me-stats">${meStats()}</div></div>
         <ol class="sv-track" aria-label="${cls} 승급 단계 (누르면 그 단계로 바뀌어요)">${trackHtml(cls, s)}</ol>
         <p class="hero-sub">${esc(g.label)} · ${esc(g.exp)} · ${esc(k.role)}</p>
+        <details class="me-edit" id="me-edit"${state.meEdit || empty ? " open" : ""}><summary>내 캐릭터 값 넣기·고치기</summary>
+          <div class="me-form">
+            <div class="me-group"><span class="me-k" id="mf-cls">직업</span><div class="me-opts" role="group" aria-labelledby="mf-cls">${C.map((c) => `<button class="opt" type="button" data-cls="${c}" aria-pressed="${c === cls}">${c}</button>`).join("")}</div></div>
+            <div class="me-group"><span class="me-k" id="mf-st">승급</span><div class="me-opts" role="group" aria-labelledby="mf-st">${S.map((n, i) => `<button class="opt" type="button" data-stage-go="${i}" aria-pressed="${i === s}">${n}</button>`).join("")}</div></div>
+            ${statFields("mf")}
+            <p class="save-note">이 브라우저에만 저장돼요(서버로 보내지 않아요). 체력·마력은 장비를 뺀 값이에요. 채팅 <code>/승급</code>이나 영혼사에서 알려 주는 값을 넣어요. 「15만」처럼 써도 되고, 비워 둬도 돼요.${storageOK ? "" : ` <span class="warnline">이 브라우저는 저장이 막혀 있어 새로 고치면 지워져요.</span>`}</p>
+          </div></details>
       </div>
-      <h3 class="sec" id="t-todo">${T.head.text}</h3>${T.head.sub ? `<p class="sub">${T.head.sub}</p>` : ""}
-      ${checklist()}
+      <div class="dash" id="me-cards">${meCards()}</div>
       ${block(T.notice)}
       <div class="folds">${rewardFold()}${T.folds.filter((f) => f.id !== "route").map(foldBox).join("")}</div>
-      <h3 class="sec" id="t-goal">지금 단계 목표</h3>
+      <h3 class="sec me-more" id="t-goal">지금 단계 자세히</h3>
       <p class="sub">${cls} ${S[s]}${title ? ` · ${title}` : ""} 기준이에요. 위 단계 표시줄을 누르면 다른 단계로 바뀌어요.</p>
       <div class="panels">
         <div class="panel wide"><h3>${g.next ? "다음 승급 조건" : "지금 마지막 단계"}</h3><p class="para">${next}</p></div>
-        <div class="panel"><h3>갈 사냥터</h3>${list(g.grounds)}${tipRow ? `<div class="tips"><b>유저들이 꼽은 곳</b>${tipRow.c[1]}</div>` : ""}${discRow ? `<div class="tips"><b>#${cls} 채널에서</b>${discRow.c[1]}</div>` : ""}</div>
+        <div class="panel"><h3>갈 사냥터</h3>${list(g.grounds)}${tipRow ? `<div class="tips"><b>유저들이 꼽은 곳</b>${tipRow.c[1]}</div>` : ""}${discRow ? `<div class="tips"><b>#${cls} 채널에서</b>${discRow.c[1]}</div>` : ""}
+          <button class="linkbtn" type="button" data-nav="${myBand() ? "hunt-" + myBand() : "hunt"}">사냥터 도감에서 한 줄씩 보기 →</button></div>
         <div class="panel mine"><h3>${cls} 마법 <small>${S[s]}${title ? ` · ${title}` : ""}</small></h3>${spellBody}${ks.tip ? `<p class="tip">${ks.tip}</p>` : ""}
           <button class="linkbtn" type="button" data-tab-go="k-class">${cls} 직업 페이지 →</button></div>
         <div class="panel wide"><h3>맞출 장비</h3>${ks.gear.length ? `<h4>${cls}</h4>${list(ks.gear)}` : ""}<h4>모든 직업</h4>${list(g.gear)}
@@ -622,7 +841,7 @@
       <h3 class="sec" id="t-news">최근 바뀐 것</h3>
       ${newsMini()}
       <h3 class="sec">먼저 볼 영상</h3>
-      <p class="sub">${cls} ${S[s]} 기준이에요. 누르면 자료실 영상 도감에서 그 영상을 펼쳐요. 영상 뒤에 바뀐 내용은 위 글과 「패치 기록」을 따르세요.</p>
+      <p class="sub">${cls} ${S[s]} 기준이에요. 누르면 가이드의 영상 도감에서 그 영상을 펼쳐요. 영상 뒤에 바뀐 내용은 위 글과 「패치 기록」을 따르세요.</p>
       ${pickRow(picksFor(s, cls))}
       <details class="others"><summary>다른 직업은 ${S[s]}에 무엇을 배우나요</summary><div class="others-list">${others}</div></details>`;
   }
@@ -637,10 +856,11 @@
       ${blocks(st.blocks, true)}
       <div class="step-pager">${prev ? `<button class="btn" type="button" data-nav="intro-${n - 1}">← ${CIRC[n - 1]} ${prev.title}</button>` : "<span></span>"}${next
         ? `<button class="btn primary" type="button" data-nav="intro-${n + 1}">다음: ${CIRC[n + 1]} ${next.title} →</button>`
-        : `<button class="btn primary" type="button" data-nav="today">「오늘」로 가기 →</button>`}</div>`;
+        : `<button class="btn primary" type="button" data-nav="me">「내 캐릭터」로 가기 →</button>`}</div>`;
   }
 
-  /* ---------- 백과 ---------- */
+  /* ---------- 도감 카드(퀘스트 도감 · 가이드 › 주제 카드) ----------
+     카드 자료는 CONTENT.kb예요(ia.py). 받는 곳(w)이 있는 카드는 퀘스트 도감의 한 줄, 없는 카드는 가이드 › 직업·주제의 주제 카드예요. */
   function cardSum(c) {
     if (!c.w) return c.sum || "";
     const npc = bare(c.w.npc), at = bare(c.w.where);
@@ -657,7 +877,7 @@
   function kbBody(c) {
     const out = [];
     const cs = CHECK_OF[c.key] || [];
-    if (cs.length) out.push(`<div class="kc-lede"><b>「오늘」 체크리스트에서</b>${cs.map((x) => `<div>${x.text}</div>`).join("")}</div>`);
+    if (cs.length) out.push(`<div class="kc-lede"><b>「내 캐릭터」 오늘 할 일에서</b>${cs.map((x) => `<div>${x.text}</div>`).join("")}</div>`);
     if (c.w) {
       const w = c.w;
       const rows = [["받는 NPC", noData(w.npc)], ["위치", noData(w.where)], ["가는 길·하는 법", w.how || `<span class="wh-nodata">자료에 없음</span>`], ["조건", w.cond || "—"]];
@@ -674,11 +894,13 @@
     if (c.once) {
       out.push(`<h4 class="kc-k">한 번만 하는 퀘스트 · ${esc(c.once.note)}</h4><dl class="kc-facts">${c.once.head.map((h, i) => `<dt>${h}</dt><dd>${c.once.c[i]}</dd>`).join("")}</dl>`);
     }
-    if (c.blocks.length) out.push((c.w ? `<h4 class="kc-k">하는 법 · 자세히</h4>` : "") + blocks(c.blocks));
+    if (c.blocks.length) out.push((c.w ? `<h4 class="kc-k">보상 · 하는 법 · 자세히</h4>` : "") + blocks(c.blocks));
     if (c.faq.length) {
       out.push(`<h4 class="kc-k">묻고 답하기 ${c.faq.length}개</h4><div class="kc-qa">${c.faq.map((i) => faqItem(CONTENT.faq[i], "", false, `kq-${c.key}-`)).join("")}</div>`);
     }
     const rel = [];
+    const hunts = GROUNDS.filter((g) => (g.quests || []).includes(c.key));
+    if (hunts.length) rel.push(["사냥터", hunts.map((g) => `<a href="#h-${g.key}" data-hunt-go="${g.key}">${g.name}</a>`)]);
     if (c.guides.length) rel.push(["디스코드 공략", c.guides.map((id) => `<a href="#g${id}" data-guide-go="${id}">${GUIDE_BY_ID[id].title}</a>`)]);
     if (c.videos.length) rel.push(["영상", c.videos.map((id) => `<a href="#${id}" data-jump>${esc(byId[id].title)}</a>`)]);
     if (c.rel.length) rel.push(["관련 카드", c.rel.map((k) => `<a href="#k-${k}" data-where-go="${k}">${KB_BY[k].title}</a>`)]);
@@ -686,22 +908,262 @@
     if (rel.length) out.push(`<div class="kc-rel">${rel.map(([k, v]) => `<div class="rl"><span class="rk">${k}</span><span class="rv">${v.map((x) => `<span>${x}</span>`).join("")}</span></div>`).join("")}</div>`);
     return out.join("");
   }
+
+  /* ---------- 퀘스트 도감 ---------- */
+  // 내 캐릭터가 지금 할 수 있나(조건은 ia.py req_of: 최소 레벨, 승급 단계 구간). 조건이 없으면 할 수 있는 것으로 봐요.
+  function canDo(req) {
+    if (!req) return true;
+    const lv = myLv();
+    if (req.st && (state.stage < req.st[0] || state.stage > req.st[1])) return false;
+    if (req.lv && lv != null && lv < req.lv) return false;
+    return true;
+  }
+  function cantWhy(req) {
+    if (!req || canDo(req)) return "";
+    if (req.st && state.stage < req.st[0]) return `${S[req.st[0]]}부터`;
+    if (req.st && state.stage > req.st[1]) return `${S[req.st[1]]}까지`;
+    return `레벨 ${req.lv}부터`;
+  }
+  const QUESTS = () => KB.filter((c) => c.w);
+  function questMatch(c, q) {
+    if (state.questKind !== "all" && QKIND_SLUG[c.w.kind] !== state.questKind) return false;
+    if (state.questMine && !canDo(c.req)) return false;
+    return !q || (c.search || "").includes(q);
+  }
+  function questRow(c) {
+    const w = c.w, open = state.kbOpen.has(c.key), why = cantWhy(c.req);
+    const nd = w.sure === "자료에 없음" ? `<span class="tag none">자료에 없음</span>` : "";
+    return `<details class="dx${CHECK_OF[c.key] && !why ? " fit" : ""}" id="k-${c.key}" data-k="${c.key}"${open ? " open" : ""}>
+      <summary><span class="dx-n"><b>${c.title}</b></span>
+        <span class="dx-c"><span class="lab">받는 NPC</span>${noData(w.npc)}</span>
+        <span class="dx-c cut"><span class="lab">위치</span>${noData(w.where)}</span>
+        <span class="dx-c cut"><span class="lab">조건</span>${w.cond || "—"}</span>
+        <span class="dx-c"><span class="lab">초기화</span>${w.reset || "—"}</span>
+        <span class="dx-tags">${why ? `<span class="tag none">${why}</span>` : ""}${sureBadge(w)}${nd}</span></summary>
+      <div class="dx-b kc-b">${open ? kbBody(c) : ""}</div></details>`;
+  }
+  const QUEST_HD = `<div class="dex-hd" aria-hidden="true"><span>이름</span><span>받는 NPC</span><span>위치</span><span>조건</span><span>초기화</span><span>표시</span></div>`;
+  function renderQuest() {
+    const all = QUESTS();
+    const q = norm(state.questQ), qRaw = state.questQ.trim();
+    const n = (k) => all.filter((c) => k === "all" || QKIND_SLUG[c.w.kind] === k).length;
+    $("quest-kinds").innerHTML = [["all", "", "전체"], ...QKINDS].map(([k, , name]) =>
+      `<button class="chip" type="button" data-quest-kind="${k}" aria-pressed="${k === state.questKind}">${name}<span class="n">${n(k)}</span></button>`).join("");
+    const who = state.stage > 0 ? S[state.stage] : state.lv != null ? `Lv ${state.lv}` : S[0];
+    $("quest-mine").textContent = `내 단계(${who})에서 할 수 있는 것만`;
+    $("quest-mine").setAttribute("aria-pressed", String(state.questMine));
+    const items = all.filter((c) => questMatch(c, q));
+    const groups = QKINDS.map(([k, , name]) => [k, name, items.filter((c) => QKIND_SLUG[c.w.kind] === k)]).filter(([, , a]) => a.length);
+    $("quest-list").innerHTML = groups.length ? groups.map(([k, name, a]) =>
+      `<section class="kb-sec" id="qs-${k}" aria-label="${name}">${state.questKind === "all" ? `<h3 class="sec">${name} <small>${a.length}개</small></h3>` : ""}${k === "grade" && CONTENT.kbNotes.grade ? `<p class="kb-note">${CONTENT.kbNotes.grade}</p>` : ""}
+        <div class="dex-list dex-quest">${QUEST_HD}${a.map(questRow).join("")}</div></section>`).join("")
+      : `<p class="empty">${qRaw ? `"${esc(qRaw)}"에 맞는 퀘스트가 없어요.` : "이 조건에 맞는 퀘스트가 없어요."} 종류를 '전체'로 바꾸거나 「필터 지우기」를 눌러 보세요.</p>`;
+    $("quest-count").textContent = `${qRaw ? `"${qRaw}" 검색 결과 ` : ""}퀘스트 ${items.length}개 / 전체 ${all.length}개 · 왼쪽에 붉은 줄이 있는 건 오늘 할 일에 들어 있는 것 · 누르면 펼쳐져요`;
+  }
+
+  /* ---------- 가이드 › 직업·주제 (받는 곳이 없는 주제 카드 + 직업 페이지) ---------- */
   function renderKb() {
     if (state.kbClass) return renderClassPage(state.kbClass);
-    const counts = {};
-    KB.forEach((c) => { counts[c.group] = (counts[c.group] || 0) + 1; });
-    counts.class = (counts.class || 0) + C.length;
-    const g = state.kbGroup;
-    const chips = [["all", "전체", KB.length + C.length], ...CONTENT.kbGroups.map(([k, n]) => [k, n, counts[k] || 0])]
-      .map(([k, n, c]) => `<button class="chip" type="button" data-nav="kb-${k}" aria-pressed="${k === g}">${n}<span class="n">${c}</span></button>`).join("");
-    const secs = CONTENT.kbGroups.filter(([k]) => g === "all" || g === k).map(([k, n]) => {
-      const cs = KB.filter((c) => c.group === k);
-      const note = CONTENT.kbNotes[k];
+    const secs = CONTENT.kbGroups.map(([k, n]) => {
+      const cs = KB.filter((c) => !c.w && c.group === k);
+      if (!cs.length && k !== "class") return "";
       const classes = k === "class" ? `<div class="kc-classes">${C.map((c) => `<button class="kc-cls" type="button" data-tab-go="k-class-${SLUG[c]}"><b>${c === state.cls ? `<span class="me-seal" aria-hidden="true">鳳</span>` : ""}${c} 직업 페이지</b><span>${esc(GUIDE.classes[c].role)}${c === state.cls ? " · 내 직업" : ""}</span></button>`).join("")}</div>` : "";
-      return `<section class="kb-sec" id="kbs-${k}" aria-label="${n}"><h3 class="sec">${n} <small>${cs.length + (k === "class" ? C.length : 0)}개</small></h3>${note ? `<p class="kb-note">${note}</p>` : ""}${classes}${cs.map(kbCard).join("")}</section>`;
-    }).join("");
-    $("b-kb").innerHTML = `<div class="sec-head"><h2>백과</h2><p>주제 하나를 카드 한 장에 모았어요. 받는 NPC·위치·가는 길·조건·보상·하는 법과, 그 주제의 질문·디스코드 공략·영상이 카드 안에 있어요. 카드를 누르면 펼쳐져요.</p></div>
-      <div class="chips multi" id="kb-chips" role="group" aria-label="묶음">${chips}</div>${secs}`;
+      return `<section class="kb-sec" id="kbs-${k}" aria-label="${n}"><h3 class="sec">${n} <small>${cs.length + (k === "class" ? C.length : 0)}개</small></h3>${classes}${cs.map(kbCard).join("")}</section>`;
+    });
+    // 직업을 맨 앞에 둬요.
+    const order = [...secs.filter((x) => x.includes('id="kbs-class"')), ...secs.filter((x) => x && !x.includes('id="kbs-class"'))];
+    $("b-kb").innerHTML = `<div class="sec-head"><h2>직업 · 주제</h2><p>직업 페이지 4개와, 퀘스트처럼 받는 곳이 따로 없는 주제 카드(칼승·풀승, 장비 순서, 무기·방어구 옵션, 지역 무기 재료, 돈 벌기, 시세)예요. 받는 NPC가 있는 주제는 <a href="#quest" data-tab-go="quest">퀘스트 도감</a>에 있어요.</p></div>${order.join("")}`;
+  }
+
+  /* ---------- 사냥터 도감 ---------- */
+  function inBand(g, b) {
+    if (b === "all") return true;
+    if (BAND_LV[b]) return !!g.lv && g.lv[0] <= BAND_LV[b][1] && g.lv[1] >= BAND_LV[b][0];
+    const st = Number(b.slice(1));
+    if (st === 0) return !!g.lv && g.lv[1] >= 99;
+    return !!g.st && g.st[0] <= st && st <= g.st[1];
+  }
+  // 맞는 직업: 항목에 적힌 직업, 없으면 추천 줄의 직업을 모아요. 직업 구분 없는 추천이 하나라도 있으면 "모두".
+  function groundCls(g) {
+    if (g.cls) return g.cls;
+    const recs = g.recs || [];
+    if (!recs.length) return null;
+    if (recs.some((r) => !r.cls)) return "all";
+    return C.filter((c) => recs.some((r) => r.cls.includes(c)));
+  }
+  // 항목에 직업이 적혀 있으면 그 직업, 추천 줄에서 모은 것이면 「○○ 추천」(다른 직업이 못 간다는 뜻은 아니에요).
+  function clsText(g) { const c = groundCls(g); return c === null ? nodata() : c === "all" ? "모든 직업" : c.join(" · ") + (g.cls ? "" : " 추천"); }
+  function levelText(g) {
+    const out = [];
+    if (g.lv) out.push(g.lv[0] === g.lv[1] ? `Lv ${g.lv[0]}` : `Lv ${g.lv[0]}~${g.lv[1]}`);
+    if (g.st && g.st[1] > 0) { const a = Math.max(1, g.st[0]); out.push(a === g.st[1] ? S[a] : `${S[a]}~${S[g.st[1]]}`); }
+    return out.length ? out.join(" · ") : nodata();
+  }
+  const GSURE = { "확실": `<span class="wb-sure">확실</span>`, "유저 답": `<span class="wb wb-user" title="운영진 자료에는 없고 유저 글·채팅뿐이에요">유저 답</span>`, "확인 필요": `<span class="wb wb-diff" title="자료끼리 달라요. 펼치면 무엇이 다른지 보여요">자료끼리 다름</span>` };
+  function groundMatch(g, q) {
+    if (!inBand(g, state.huntBand)) return false;
+    if (state.huntCls !== "all") { const c = groundCls(g); if (c === null || (c !== "all" && !c.includes(state.huntCls))) return false; }
+    if (state.huntParty !== "all" && g.party !== state.huntParty && g.party !== "둘 다") return false;
+    if (state.huntMine && !recFor(g)) return false;
+    return !q || (g.search || "").includes(q);
+  }
+  function groundBody(g) {
+    const rec = recFor(g);
+    const li = (a) => `<ul class="ul">${a.map((t) => `<li>${t}</li>`).join("")}</ul>`;
+    const rows = [
+      ["권장", levelText(g)],
+      ["들어가는 조건", g.enter || nodata()],
+      ["맞는 직업", clsText(g)],
+      ["혼자 / 파티", g.party ? (g.party === "둘 다" ? "혼자도, 파티도" : g.party) : nodata()],
+      ["PK", g.pk === true ? `<span class="tag pk">PK 사냥터</span>` : g.pk === false ? "아니에요" : nodata()],
+      ["가는 길", g.route || nodata()],
+      ["나오는 몬스터", g.mobs || nodata()],
+      ["나오는 것", g.drops.length ? li(g.drops) : nodata()],
+    ];
+    const exp = g.exp
+      ? `<h4 class="kc-k">몬스터 경험치</h4>${tableHtml({ head: g.exp.head, rows: g.exp.rows.map((c) => ({ c })), note: g.exp.note, min: 420 })}`
+      : `<h4 class="kc-k">몬스터 경험치 · 드롭 확률</h4><p class="note">${nodata()} 자료에 몬스터별 경험치나 드롭 확률 표가 없어요.</p>`;
+    const rel = [];
+    if (g.quests.length) rel.push(["퀘스트 도감", g.quests.map((k) => `<a href="#k-${k}" data-where-go="${k}">${KB_BY[k] ? KB_BY[k].title : k}</a>`)]);
+    if (g.videos.length) rel.push(["영상", g.videos.map((id) => `<a href="#${id}" data-jump>${esc(byId[id].title)}</a>`)]);
+    if (g.src) rel.push(["출처", [g.src]]);
+    rel.push(["확실도", [GSURE[g.sure]]]);
+    return `${rec ? `<div class="kc-lede"><b>내 캐릭터(${state.cls} · ${state.stage > 0 ? S[state.stage] : "Lv " + state.lv})에게</b>${rec.why}${rec.w >= 2 ? " · 대안으로 꼽힌 곳" : " · 많이 꼽힌 곳"}</div>` : ""}
+      <dl class="kc-facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+      ${g.conflict ? `<div class="kc-box diff"><b>자료끼리 다른 점</b>${g.conflict}</div>` : ""}
+      ${g.tips.length ? `<h4 class="kc-k">팁</h4>${li(g.tips)}` : ""}
+      ${exp}
+      <div class="kc-rel">${rel.map(([k, v]) => `<div class="rl"><span class="rk">${k}</span><span class="rv">${v.map((x) => `<span>${x}</span>`).join("")}</span></div>`).join("")}</div>`;
+  }
+  function groundRow(g) {
+    const rec = recFor(g), open = state.huntOpen.has(g.key);
+    return `<details class="dx${rec ? " fit" : ""}" id="h-${g.key}" data-h="${g.key}"${open ? " open" : ""}>
+      <summary><span class="dx-n"><b>${g.name}${rec ? `<span class="tag fit">내 캐릭터</span>` : ""}</b><small>${g.sum}</small></span>
+        <span class="dx-c"><span class="lab">권장</span>${levelText(g)}</span>
+        <span class="dx-c"><span class="lab">직업</span>${clsText(g)}</span>
+        <span class="dx-c"><span class="lab">인원</span>${g.party ? (g.party === "둘 다" ? "혼자·파티" : g.party) : nodata("없음")}</span>
+        <span class="dx-c"><span class="lab">PK</span>${g.pk === true ? `<span class="tag pk">PK</span>` : g.pk === false ? "아님" : nodata("없음")}</span>
+        <span class="dx-tags">${GSURE[g.sure]}</span></summary>
+      <div class="dx-b">${open ? groundBody(g) : ""}</div></details>`;
+  }
+  const HUNT_HD = `<div class="dex-hd" aria-hidden="true"><span>사냥터</span><span>권장 레벨·승급</span><span>맞는 직업</span><span>인원</span><span>PK</span><span>확실도</span></div>`;
+  function renderHunt() {
+    const mine = myBand();
+    $("hunt-bands").innerHTML = BANDS.map(([b, n]) =>
+      `<button class="chip${b === mine ? " fit" : ""}" type="button" data-hunt-band="${b}" aria-pressed="${b === state.huntBand}">${n}${b === mine ? " · 내 구간" : ""}<span class="n">${GROUNDS.filter((g) => inBand(g, b)).length}</span></button>`).join("");
+    $("hunt-cls").innerHTML = [["all", "전체"], ...C.map((c) => [c, c])].map(([k, n]) =>
+      `<button class="chip${k === state.cls ? " fit" : ""}" type="button" data-hunt-cls="${k}" aria-pressed="${k === state.huntCls}">${n}${k === state.cls ? " · 내 직업" : ""}</button>`).join("");
+    $("hunt-party").innerHTML = [["all", "전체"], ["혼자", "혼자"], ["파티", "파티"]].map(([k, n]) =>
+      `<button class="chip" type="button" data-hunt-party="${k}" aria-pressed="${k === state.huntParty}">${n}</button>`).join("");
+    const who = state.stage > 0 ? `${state.cls} · ${S[state.stage]}` : state.lv != null ? `${state.cls} · Lv ${state.lv}` : null;
+    $("hunt-mine").textContent = who ? `내 캐릭터(${who})에 맞는 곳만` : "내 캐릭터에 맞는 곳만 (레벨을 넣어야 해요)";
+    $("hunt-mine").setAttribute("aria-pressed", String(state.huntMine));
+    const q = norm(state.huntQ), qRaw = state.huntQ.trim();
+    const items = GROUNDS.filter((g) => groundMatch(g, q));
+    $("hunt-list").innerHTML = items.length
+      ? `<div class="dex-list dex-hunt">${HUNT_HD}${items.map(groundRow).join("")}</div>`
+      : `<p class="empty">${qRaw ? `"${esc(qRaw)}"에 맞는 사냥터가 없어요.` : state.huntMine && !who ? "승급 전 캐릭터는 레벨을 넣어야 맞는 곳을 골라 드려요. 위쪽 「내 캐릭터」에서 레벨을 넣어 보세요." : "이 조건에 맞는 사냥터가 자료에 없어요."} 구간을 '전체'로 바꾸거나 「필터 지우기」를 눌러 보세요.</p>`;
+    const fits = items.filter(recFor).length;
+    $("hunt-count").textContent = `${qRaw ? `"${qRaw}" 검색 결과 ` : ""}사냥터 ${items.length}곳 / 전체 ${GROUNDS.length}곳${fits ? ` · 내 캐릭터에 맞는 곳 ${fits}곳(붉은 줄)` : ""} · 누르면 펼쳐져요`;
+    $("hunt-notes").innerHTML = CONTENT.groundNotes
+      ? `<details class="more"><summary><span>사냥 공통 규칙 ${CONTENT.groundNotes.length}줄 (배극 채널 · 두루마리 · 그룹 보너스 · /타이머)</span></summary><div class="more-b"><ul class="ul">${CONTENT.groundNotes.map((t) => `<li>${t}</li>`).join("")}</ul>
+        <p class="tnote">권장 구간과 「많이 꼽힌 곳」은 공지·영상과 디스코드 유저 답을 모은 것이에요. 「유저 답」 표시가 붙은 줄은 공지에 없는 내용이에요. 비어 있는 칸은 자료에 없어서 비워 뒀어요.</p></div></details>` : "";
+  }
+  function openGround(key) {
+    const g = GROUND_BY[key];
+    if (!g) return false;
+    closeTerm();
+    state.view = "hunt";
+    if (!groundMatch(g, norm(state.huntQ))) {
+      state.huntQ = ""; $("hunt-q").value = "";
+      state.huntCls = "all"; state.huntParty = "all"; state.huntMine = false;
+      if (!inBand(g, state.huntBand)) state.huntBand = "all";
+    }
+    state.huntOpen.add(key);
+    renderView();
+    setHash("h-" + key);
+    const el = $("h-" + key);
+    if (el) { el.scrollIntoView({ behavior: "auto", block: "start" }); flash(el); }
+    return true;
+  }
+
+  /* ---------- 승급 계산기 ---------- */
+  // 경험치 → 체력·마력 환산(content_dex.EXP_RATE). from에서 to까지 모든 구간에 수치가 있어야 값을 돌려줘요. 하나라도 비면 null.
+  function expNeeded(stat, from, to, cls) {
+    if (to <= from) return { exp: 0, src: "" };
+    const rates = CONTENT.expRate.filter((r) => r.stat === stat && (!r.cls || r.cls.includes(cls))).sort((a, b) => a.lo - b.lo);
+    let at = from, exp = 0;
+    const src = new Set();
+    while (at < to) {
+      const r = rates.find((x) => x.lo <= at && (x.hi == null || at < x.hi));
+      if (!r) return null;
+      const end = Math.min(to, r.hi == null ? to : r.hi);
+      exp += ((end - at) / r.per) * r.exp;
+      src.add(r.src);
+      at = end;
+    }
+    return { exp, src: [...src].join(" ") };
+  }
+  function calcReq(q, cur, cls, rate) {
+    let more = "";
+    if (cur != null && cur < q.v) {
+      const need = expNeeded(q.stat, cur, q.v, cls);
+      if (need) {
+        const hours = rate ? need.exp / (rate * 1e8) : null;
+        more = `<div class="pg-n" data-exp="${Math.round(need.exp)}">필요한 경험치 약 <b>${man(need.exp)}</b>(십억경 ${fmtN(Math.ceil(need.exp / 1e9))}개) ${need.src} ${chip("check", "확인 필요")}${hours != null ? ` · 시간당 ${fmtN(rate)}억이면 약 <b>${hours >= 10 ? fmtN(hours) : Math.round(hours * 10) / 10}시간</b> ${chip("calc", "계산")}` : " · 시간당 경험치를 넣으면 예상 시간이 나와요"}</div>`;
+      } else {
+        more = `<div class="pg-n">필요한 경험치 ${nodata()} 이 구간(${q.stat} ${man(cur)} → ${man(q.v)})의 환산 수치가 자료에 없어요.</div>`;
+      }
+    }
+    return reqBar(q, cur).replace(/<\/div>$/, more + "</div>");
+  }
+  function renderCalc() {
+    if (!state.calcCls) calcFill();
+    const cls = state.calcCls, st = state.calcStage;
+    $("calc-cls").innerHTML = C.map((c) => `<button class="opt" type="button" data-calc-cls="${c}" aria-pressed="${c === cls}">${c}</button>`).join("");
+    $("calc-stage").innerHTML = S.map((n, i) => `<button class="opt" type="button" data-calc-stage="${i}" aria-pressed="${i === st}">${n}</button>`).join("");
+    const same = cls === state.cls && st === state.stage && state.calcHp === state.hp && state.calcMp === state.mp;
+    $("calc-note").textContent = same ? "내 캐릭터 값과 같아요." : "내 캐릭터 값과 달라요(여기서 바꿔도 내 캐릭터는 그대로예요).";
+    const cards = [];
+    for (let to = 1; to < S.length; to++) {
+      const pr = promoOf(cls, to), t = titleOf(cls, to);
+      const pos = to <= st ? "past" : to === st + 1 ? "next" : "";
+      const bars = pr.reqs.map((q) => calcReq(q, q.stat === "체력" ? state.calcHp : state.calcMp, cls, state.calcRate)).join("");
+      cards.push(`<section class="calc-st ${pos}" id="calc-${to}" aria-label="${S[to]} 승급">
+        <h3>${S[to]} 승급${t ? ` · ${cls} ${esc(t)}` : ""} ${pos === "next" ? `<span class="tag fit">다음 승급</span>` : pos === "past" ? `<span class="tag">지난 단계</span>` : ""}${pr.check ? chip("check", "확인 필요") : ""}</h3>
+        <p class="calc-items"><b>내는 것</b> ${CONTENT.promoItems[to]}</p>
+        ${bars ? `<div class="calc-grid">${bars}</div>` : `<p class="note">${nodata("체력·마력 기준이 자료에 없음")}</p>`}
+        ${pr.note ? `<p class="note">${pr.note}</p>` : ""}</section>`);
+    }
+    // 다음 승급을 맨 위로, 그 뒤 단계, 마지막에 지난 단계
+    const order = [...cards.slice(st), ...cards.slice(0, st)];
+    $("calc-out").innerHTML = `${order.join("")}
+      <details class="more" open><summary><span>계산 기준 · 경험치 환산</span></summary><div class="more-b">
+        <ul class="ul">${[...CONTENT.promoNotes, ...CONTENT.expRateNotes].map((x) => `<li>${x}</li>`).join("")}</ul>
+        <p class="tnote">「필요한 경험치」와 「예상 시간」은 환산 수치가 자료에 있는 구간만 계산해요. 지금은 도적의 체력 100만 이상 구간뿐이고, 나머지 구간은 「자료에 없음」으로 나와요. 시간당 경험치는 게임에서 <code>/타이머 시작</code> → 사냥 → <code>/타이머 종료</code>로 잰 값을 억 단위로 넣어요. ${chip("notice", "공지 11-18")}</p>
+      </div></details>`;
+  }
+  function calcFill() {
+    state.calcCls = state.cls; state.calcStage = state.stage; state.calcHp = state.hp; state.calcMp = state.mp;
+    const v = (n) => (n == null ? "" : String(n));
+    $("calc-hp").value = v(state.calcHp); $("calc-mp").value = v(state.calcMp);
+  }
+
+  /* ---------- 가이드 첫 화면 ---------- */
+  function renderGuide() {
+    const tile = (go, name, n, text) => `<button class="tile" type="button" data-nav="${go}"><b>${name}${n ? `<small>${n}</small>` : ""}</b><span>${text}</span></button>`;
+    $("b-guide").innerHTML = `<div class="sec-head"><h2>가이드</h2><p>순서대로 읽는 글과 출처별 원본 자료예요. 찾아볼 때는 위 검색창이나 사냥터·퀘스트 도감이 빨라요.</p></div>
+      <h3 class="sec">처음이라면</h3>
+      <div class="hub">${tile("intro", "입문 코스", "5단계", "서버 소개 → 직업 고르기 → 처음 30분 → 1~99 사냥 루트 → 99가 되면. 한 화면에 한 단계씩 읽어요.")}
+        ${tile("k-class", `${state.cls} 직업 페이지`, "내 직업", "칭호, 승급 단계별 마법·장비, 디스코드 직업 채널에서 모은 운용법.")}
+        ${tile("topics", "직업 · 주제 카드", "", "네 직업 페이지와 칼승·풀승, 장비 순서, 무기·방어구 옵션, 돈 벌기, 시세.")}</div>
+      <h3 class="sec">출처별 자료</h3>
+      <div class="hub">${tile("lib-guides", "디스코드 공략", `${GUIDES.length}개`, "공식 디스코드 #공략 포럼 글의 원문·댓글과 요점 정리, 글 뒤에 바뀐 점.")}
+        ${tile("lib-videos", "영상 도감", `${DATA.length}개`, "공식 유튜브 영상을 화면 자막으로 읽어 정리했어요.")}
+        ${tile("lib-faq", "질문 모음", `${CONTENT.faq.length}개`, "#질문게시판·#자주묻는질문에서 자주 나온 질문과 답.")}
+        ${tile("lib-words", "용어 사전", `${CONTENT.words.length}개`, "채팅과 공략에 나오는 말 풀이.")}
+        ${tile("lib-news", "패치 기록", `${CONTENT.news.length}일`, "날짜별 주요 패치와, 영상이 나온 뒤 바뀐 점.")}</div>
+      <p class="tnote">자료끼리 다르면 최신 운영진 공지 → 운영진 공략글 → 유저 공략글 → 채팅 → 영상 순서로 따랐어요. 글 옆 작은 표시(공지 · 유저 · 영상 …)가 출처예요. 읽는 법은 맨 아래 「출처 표시 읽는 법」에 있어요.</p>`;
   }
 
   function discStages(t) {
@@ -757,7 +1219,7 @@
     const guides = GUIDES.filter((g) => g.cat === "직업:" + cls);
     const mine = cls === state.cls;
     $("b-kb").innerHTML = `
-      <div class="cls-head"><button class="btn small" type="button" data-nav="kb-class">← 백과 › 직업</button>
+      <div class="cls-head"><button class="btn small" type="button" data-nav="topics">← 직업 · 주제</button>
         <div class="chips" role="group" aria-label="직업 페이지">${C.map((c) => `<button class="chip" type="button" data-nav="k-class-${SLUG[c]}" aria-pressed="${c === cls}">${c}${c === state.cls ? " · 내 직업" : ""}</button>`).join("")}</div></div>
       <div class="hero">
         <div class="hero-top"><h2>${cls}</h2><span class="exp">${esc(k.role)}</span></div>
@@ -776,17 +1238,15 @@
       ${discView(cls)}
       <h3 class="sec">${cls} 더 알아보기</h3>
       ${blocks(CONTENT.classExtra[cls])}
-      <p class="tnote">네 직업 칭호 비교와 일격 필살 발동률은 <a href="#k-classcommon" data-where-go="classcommon">직업 공통 카드</a>, 선풍각은 <a href="#k-sorim" data-where-go="sorim">소림사·선풍각 카드</a>에 있어요.</p>
+      <p class="tnote">네 직업 칭호 비교와 일격 필살 발동률은 <a href="#k-classcommon" data-where-go="classcommon">직업 공통 카드</a>, 선풍각은 퀘스트 도감의 <a href="#k-sorim" data-where-go="sorim">소림사·선풍각</a> 줄에 있어요. 승급까지 남은 체력·마력은 <a href="#calc" data-tab-go="calc">승급 계산기</a>에서 봐요.</p>
       ${guides.length ? `<h3 class="sec">${cls} 디스코드 공략</h3><ul class="ul">${guides.map((g) => `<li><a href="#g${g.id}" data-guide-go="${g.id}">${g.title}</a> <span class="note">${esc(plain(g.summary))}</span></li>`).join("")}</ul>` : ""}
       <h3 class="sec">${cls} 영상</h3>
-      <p class="sub">직업 마법을 다룬 영상이에요. 누르면 자료실 영상 도감에서 펼쳐요.</p>
+      <p class="sub">직업 마법을 다룬 영상이에요. 누르면 가이드의 영상 도감에서 펼쳐요.</p>
       ${pickRow(videoPicks, cls)}`;
   }
 
-  /* ---------- 자료실 ---------- */
+  /* ---------- 가이드 › 디스코드 공략 · 영상 도감 · 질문 모음 · 용어 사전 · 패치 기록 (옛 자료실) ---------- */
   function renderLib() {
-    $("lib-tabs").innerHTML = LIBS.map(([k, n]) =>
-      `<button class="subtab" type="button" role="tab" id="lt-${k}" data-nav="lib-${k}" aria-selected="${k === state.lib}" aria-controls="ls-${k}" tabindex="${k === state.lib ? 0 : -1}">${n}</button>`).join("");
     LIBS.forEach(([k]) => { $("ls-" + k).hidden = k !== state.lib; });
     ({ guides: renderGuides, videos: renderVideos, faq: renderFaq, words: renderWords, news: renderNews })[state.lib]();
   }
@@ -1088,18 +1548,8 @@
   }
 
   /* ---------- 전체 검색 ---------- */
-  const SR_TYPES = [["kb", "백과"], ["intro", "입문 코스"], ["today", "오늘"], ["faq", "질문"], ["words", "용어"], ["guides", "디스코드 공략"], ["videos", "영상"], ["news", "패치"]];
+  const SR_TYPES = [["hunt", "사냥터"], ["quest", "퀘스트"], ["topic", "직업·주제"], ["calc", "계산기"], ["me", "내 캐릭터"], ["intro", "입문 코스"], ["faq", "질문"], ["words", "용어"], ["guides", "디스코드 공략"], ["videos", "영상"], ["news", "패치"]];
   const SR_NAME = Object.fromEntries(SR_TYPES);
-  const SKIPK = new Set(["t", "key", "id", "tone", "min", "st", "cls", "arg", "list", "wide", "open", "g", "sec", "until", "group", "kind", "sure", "i", "search", "thumb", "url", "images", "imageOnly", "date", "range", "cat", "level", "stage", "pick", "who", "faq", "guides", "videos", "rel", "picks"]);
-  function deepText(o, out) {
-    out = out || [];
-    if (o == null) return out;
-    if (typeof o === "string") out.push(o);
-    else if (Array.isArray(o)) o.forEach((x) => deepText(x, out));
-    else if (typeof o === "object") for (const [k, v] of Object.entries(o)) if (!SKIPK.has(k)) deepText(v, out);
-    return out;
-  }
-  const norm = (s) => s.toLowerCase().replace(/\s+/g, "");
   let INDEX = null;
   function buildIndex() {
     const out = [];
@@ -1108,12 +1558,14 @@
       const t = bare(title);
       out.push({ type, kicker, title: t, text, go, nt: norm(t), nx: norm(text) });
     };
-    KB.forEach((c) => add("kb", GROUP_NAME[c.group], c.title, [c.sum, c.w, c.once, c.blocks, (CHECK_OF[c.key] || []).map((x) => x.text)], "k-" + c.key));
-    C.forEach((cls) => add("kb", "직업", `${cls} 직업 페이지`, [GUIDE.classes[cls], CONTENT.classDisc[cls], CONTENT.classExtra[cls]], "k-class-" + SLUG[cls]));
+    GROUNDS.forEach((g) => add("hunt", "사냥터 · " + bare(levelText(g)), g.name, [g.region, g.sum, g.enter, g.route, g.mobs, g.drops, g.exp, g.tips, g.conflict, g.recs], "h-" + g.key));
+    KB.forEach((c) => add(c.w ? "quest" : "topic", c.w ? "퀘스트 · " + QKIND_NAME[QKIND_SLUG[c.w.kind]] : "주제 카드 · " + GROUP_NAME[c.group], c.title, [c.sum, c.w, c.once, c.blocks, (CHECK_OF[c.key] || []).map((x) => x.text)], "k-" + c.key));
+    C.forEach((cls) => add("topic", "직업", `${cls} 직업 페이지`, [GUIDE.classes[cls], CONTENT.classDisc[cls], CONTENT.classExtra[cls]], "k-class-" + SLUG[cls]));
+    add("calc", "계산기", "승급 계산기 (승급 조건 · 남은 체력·마력)", [CONTENT.promo, CONTENT.promoItems, CONTENT.promoNotes, CONTENT.expRate, CONTENT.expRateNotes], "calc");
     CONTENT.intro.forEach((st) => add("intro", "입문 코스", `${CIRC[st.id]} ${st.title}`, [st.blocks], "intro-" + st.id));
     const T = CONTENT.today;
-    add("today", "오늘", "하루 1회 콘텐츠 보상", [T.reward], "today#fold-reward");
-    T.folds.forEach((f) => add("today", "오늘", f.title, [f.blocks, f.id === "route" ? [CONTENT.route, T.groundTips] : []], "today#fold-" + f.id));
+    add("me", "내 캐릭터", "하루 1회 콘텐츠 보상", [T.reward], "me#fold-reward");
+    T.folds.forEach((f) => add("me", "내 캐릭터", f.title, [f.blocks, f.id === "route" ? [CONTENT.route, T.groundTips] : []], "me#fold-" + f.id));
     CONTENT.faq.forEach((f) => add("faq", "질문 · " + f.topic, f.q, [f.a], "faq-" + f.i));
     CONTENT.words.forEach((w) => add("words", "용어 · " + w.group, w.term, [w.aka, w.text], "w-" + w.i));
     GUIDES.forEach((g) => add("guides", "디스코드 공략 · " + catLabel(g.cat), g.title, [g.summary, g.fixes, g.stale, g.body, g.raw.b ? g.raw.b.h : "", g.raw.c.map((m) => m.h)], "g" + g.id));
@@ -1175,7 +1627,7 @@
   function showSearch(keepScroll) {
     goSeq++;
     if (state.view !== "search") {
-      state.preSearch = state.view === "pick" ? "today" : currentRoute();
+      state.preSearch = state.view === "pick" ? "me" : currentRoute();
       state.sMore.clear();
     }
     state.view = "search";
@@ -1184,37 +1636,46 @@
     if (!keepScroll) scrollTo({ top: 0, behavior: "auto" });
   }
   function endSearch() {
-    const r = state.preSearch || "today";
+    const r = state.preSearch || "me";
     state.preSearch = null;
     go(r);
   }
 
-  /* ---------- 메뉴 ---------- */
-  const menuOf = (v) => (MENUS.some(([m]) => m === v) ? v : null);
-  function navSubs(m) {
-    const cur = (on) => `aria-current="${on}"`;
-    if (m === "today") return [["t-todo", "오늘 할 일"], ["t-goal", "지금 단계 목표"], ["t-next", "다음 단계 미리보기"], ["t-news", "최근 바뀐 것"]]
-      .map(([id, n]) => `<button class="ns" type="button" data-anchor="${id}">${n}</button>`);
-    if (m === "intro") return CONTENT.intro.map((st) => `<button class="ns" type="button" data-nav="intro-${st.id}" ${cur(state.introStep === st.id)}>${CIRC[st.id]} ${st.title}</button>`);
-    if (m === "kb") {
-      const n = (k) => KB.filter((c) => c.group === k).length + (k === "class" ? C.length : 0);
-      return [["all", "전체"], ...CONTENT.kbGroups].map(([k, name]) => `<button class="ns" type="button" data-nav="kb-${k}" ${cur(!state.kbClass && state.kbGroup === k || (k === "class" && !!state.kbClass))}>${name}${k === "all" ? "" : `<span class="n">${n(k)}</span>`}</button>`);
-    }
-    return LIBS.map(([k, name]) => `<button class="ns" type="button" data-nav="lib-${k}" ${cur(state.lib === k)}>${name}</button>`);
+  /* ---------- 메뉴: 위쪽 가로 메뉴(넓은 화면) · 아래 탭바(좁은 화면) · 가이드 하위 탭 ---------- */
+  const menuOf = (v) => MENU_OF[v] || null;
+  // 지금 화면의 가이드 하위 탭 주소
+  function guideTab() {
+    return state.view === "guide" ? "guide" : state.view === "intro" ? "intro" : state.view === "kb" ? "topics" : state.view === "lib" ? "lib-" + state.lib : null;
   }
   function renderNav() {
     const cur = menuOf(state.view);
-    $("nav").innerHTML = MENUS.map(([m, n]) => `<div class="ng"><button class="nv" type="button" data-nav="${m}" aria-current="${m === cur ? "page" : "false"}">${n}</button>${m === cur ? `<div class="nsub">${navSubs(m).join("")}</div>` : ""}</div>`).join("");
+    $("nav").innerHTML = MENUS.map(([m, n]) => `<button class="nv" type="button" data-nav="${m}" aria-current="${m === cur ? "page" : "false"}">${n}</button>`).join("");
     document.querySelectorAll("#tabbar [data-nav]").forEach((b) => b.setAttribute("aria-current", b.dataset.nav === cur ? "page" : "false"));
     $("me-v").textContent = `${state.cls} · ${S[state.stage]}`;
     $("cls-opts").innerHTML = C.map((c) =>
       `<button class="opt" type="button" data-cls="${c}" aria-pressed="${c === state.cls}">${c}</button>`).join("");
     $("stage-opts").innerHTML = S.map((s, i) =>
       `<button class="opt" type="button" data-stage-go="${i}" aria-pressed="${i === state.stage}">${s}</button>`).join("");
+    syncPanelFields();
+    const gt = guideTab();
+    $("guide-tabs").hidden = cur !== "guide";
+    $("guide-tabs").innerHTML = cur !== "guide" ? "" : GTABS.map(([r, n]) =>
+      `<button class="subtab" type="button" role="tab" id="gt-${r.replace("lib-", "")}" data-nav="${r}" aria-selected="${r === gt}" tabindex="${r === gt ? 0 : -1}">${n}</button>`).join("");
+  }
+  // 위쪽 「내 캐릭터」 패널의 레벨·체력·마력 칸을 저장값에 맞춰요(치고 있는 칸은 건드리지 않아요).
+  function syncPanelFields() {
+    const v = (n) => (n == null ? "" : String(n));
+    const up = state.stage > 0;
+    for (const [id, val] of [["mp-lv", up ? "" : v(state.lv)], ["mp-hp", v(state.hp)], ["mp-mp", v(state.mp)]]) {
+      const el = $(id);
+      if (document.activeElement !== el && parseNum(el.value) !== (val === "" ? null : Number(val))) el.value = val;
+    }
+    $("mp-lv").disabled = up;
+    $("mp-lv").placeholder = up ? "99" : "1~99";
   }
 
   /* ---------- Routing ---------- */
-  const RENDER = { pick: renderPick, today: renderToday, intro: renderIntro, kb: renderKb, lib: renderLib, search: renderSearch };
+  const RENDER = { pick: renderPick, me: renderMe, hunt: renderHunt, quest: renderQuest, calc: renderCalc, guide: renderGuide, intro: renderIntro, kb: renderKb, lib: renderLib, search: renderSearch };
   function renderView() {
     VIEWS.forEach((v) => { $("v-" + v).hidden = v !== state.view; });
     renderNav();
@@ -1229,9 +1690,13 @@
   }
   function currentRoute() {
     switch (state.view) {
-      case "today": return "today";
+      case "me": return "me";
+      case "hunt": return state.huntBand === "all" ? "hunt" : "hunt-" + state.huntBand;
+      case "quest": return state.questKind === "all" ? "quest" : "quest-" + state.questKind;
+      case "calc": return "calc";
+      case "guide": return "guide";
       case "intro": return "intro-" + state.introStep;
-      case "kb": return state.kbClass ? "k-class-" + SLUG[state.kbClass] : state.kbGroup === "all" ? "kb" : "kb-" + state.kbGroup;
+      case "kb": return state.kbClass ? "k-class-" + SLUG[state.kbClass] : "topics";
       case "lib": return "lib-" + state.lib;
       case "pick": return "pick";
       default: return "search";
@@ -1239,9 +1704,13 @@
   }
   function routeLabel() {
     switch (state.view) {
-      case "today": return "오늘";
+      case "me": return "내 캐릭터";
+      case "hunt": return state.huntBand === "all" ? "사냥터 도감" : `사냥터 도감 ${BAND_NAME[state.huntBand]}`;
+      case "quest": return state.questKind === "all" ? "퀘스트 도감" : `퀘스트 도감 ${QKIND_NAME[state.questKind]}`;
+      case "calc": return "승급 계산기";
+      case "guide": return "가이드";
       case "intro": return `입문 코스 ${CIRC[state.introStep]} ${CONTENT.intro[state.introStep - 1].title}`;
-      case "kb": return state.kbClass ? `${state.kbClass} 직업 페이지` : state.kbGroup === "all" ? "백과" : `백과 ${GROUP_NAME[state.kbGroup]}`;
+      case "kb": return state.kbClass ? `${state.kbClass} 직업 페이지` : "직업 · 주제";
       case "lib": return LIB_NAME[state.lib];
       default: return "이전 화면";
     }
@@ -1263,19 +1732,25 @@
     let m;
     let view = null, set = null, act = null;
     const keepBack = opts.from || null;
-    if (h === "today") view = "today";
+    if (h === "me") view = "me";
     else if (h === "pick") view = "pick";
+    else if (h === "hunt") { view = "hunt"; set = () => { state.huntBand = "all"; }; }
+    else if ((m = /^hunt-(\w+)$/.exec(h)) && BAND_NAME[m[1]]) { view = "hunt"; set = () => { state.huntBand = m[1]; }; }
+    else if (h === "quest") { view = "quest"; set = () => { state.questKind = "all"; }; }
+    else if ((m = /^quest-(\w+)$/.exec(h)) && QKIND_NAME[m[1]]) { view = "quest"; set = () => { state.questKind = m[1]; }; }
+    else if (h === "calc") view = "calc";
+    else if (h === "guide") view = "guide";
     else if ((m = /^intro(?:-([1-5]))?$/.exec(h))) { view = "intro"; if (m[1]) set = () => { state.introStep = Number(m[1]); }; }
-    else if (h === "kb") { view = "kb"; set = () => { state.kbGroup = "all"; state.kbClass = null; }; }
-    else if ((m = /^kb-(\w+)$/.exec(h)) && (m[1] === "all" || GROUP_NAME[m[1]])) { view = "kb"; set = () => { state.kbGroup = m[1]; state.kbClass = null; }; }
+    else if (h === "topics") { view = "kb"; set = () => { state.kbClass = null; }; }
     else if ((m = /^k-class(?:-(\w+))?$/.exec(h))) { view = "kb"; set = () => { state.kbClass = (m[1] && SLUG_CLS[m[1]]) || state.cls; }; }
-    else if (h === "lib") view = "lib";
     else if ((m = /^lib-(\w+)$/.exec(h)) && LIB_NAME[m[1]]) { view = "lib"; set = () => { state.lib = m[1]; }; }
     else {
       const card = /^(?:k|wh)-(\w+)$/.exec(h);
+      const ground = /^h-(\w+)$/.exec(h);
       const faq = /^faq-(\d+)$/.exec(h);
       const word = /^w-(\d+)$/.exec(h);
       if (card && KB_BY[card[1]]) act = () => openCard(card[1]);
+      else if (ground && GROUND_BY[ground[1]]) act = () => openGround(ground[1]);
       else if (guideHash(h)) act = () => openGuide(guideHash(h));
       else if (byId[h]) act = () => jumpTo(h);
       else if (faq && CONTENT.faq[Number(faq[1])]) act = () => openFaq(Number(faq[1]));
@@ -1303,11 +1778,20 @@
     $("bar").classList.remove("find-open");
     $("find-btn").setAttribute("aria-expanded", "false");
   }
+  // 카드 하나 열기: 받는 곳이 있는 카드는 퀘스트 도감, 없는 주제 카드는 가이드 › 직업·주제에서 펼쳐요.
   function openCard(key) {
     const c = KB_BY[key];
-    state.view = "kb";
-    state.kbClass = null;
-    if (state.kbGroup !== "all" && state.kbGroup !== c.group) state.kbGroup = "all";
+    if (c.w) {
+      state.view = "quest";
+      if (!questMatch(c, norm(state.questQ))) {
+        state.questQ = ""; $("quest-q").value = "";
+        state.questMine = false;
+        if (state.questKind !== "all" && QKIND_SLUG[c.w.kind] !== state.questKind) state.questKind = "all";
+      }
+    } else {
+      state.view = "kb";
+      state.kbClass = null;
+    }
     state.kbOpen.add(key);
     renderView();
     setHash("k-" + key);
@@ -1398,6 +1882,7 @@
     if (t.closest("#back-btn")) { goBack(); return; }
     if (t.closest("#load-retry")) { const f = retryLoad; retryLoad = null; loadNote(""); if (f) f(); return; }
     if (t.closest("#load-reload")) { location.reload(); return; }
+    if (t.closest("#theme-btn")) { state.theme = state.theme === "light" ? "dark" : "light"; applyTheme(); save(); return; }
     if (t.closest("#find-btn")) {
       const open = !$("bar").classList.contains("find-open");
       $("bar").classList.toggle("find-open", open);
@@ -1416,7 +1901,7 @@
     if (ps) { state.stage = Number(ps.dataset.pickStage); pickTouched.stage = true; renderPick(); return; }
     if (t.closest("[data-pick-go]") || t.closest("[data-pick-skip]")) {
       if (t.closest("[data-pick-skip]")) { state.cls = "전사"; state.stage = 0; }
-      state.picked = true; save(); go("today"); return;
+      state.picked = true; save(); go("me"); return;
     }
     if (t.closest("[data-pick-new]")) {
       if (!pickTouched.stage) state.stage = 0;
@@ -1442,12 +1927,36 @@
       else go(r);
       return;
     }
-    const anchor = t.closest("[data-anchor]");
-    if (anchor) {
-      if (state.view !== "today") go("today", {});
-      focusEl(anchor.dataset.anchor);
-      return;
+    // 사냥터 도감 · 퀘스트 도감 · 계산기의 칩과 버튼(화면은 그대로 두고 목록만 다시 그려요)
+    const hb = t.closest("[data-hunt-band]");
+    if (hb) { state.huntBand = hb.dataset.huntBand; renderHunt(); setHash(currentRoute()); return; }
+    const hc = t.closest("[data-hunt-cls]");
+    if (hc) { state.huntCls = hc.dataset.huntCls; renderHunt(); return; }
+    const hp = t.closest("[data-hunt-party]");
+    if (hp) { state.huntParty = hp.dataset.huntParty; renderHunt(); return; }
+    if (t.closest("#hunt-mine")) { state.huntMine = !state.huntMine; renderHunt(); return; }
+    if (t.closest("#hunt-reset")) {
+      state.huntBand = "all"; state.huntCls = "all"; state.huntParty = "all"; state.huntMine = false; state.huntQ = ""; $("hunt-q").value = "";
+      renderHunt(); setHash(currentRoute()); return;
     }
+    const qk = t.closest("[data-quest-kind]");
+    if (qk) { state.questKind = qk.dataset.questKind; renderQuest(); setHash(currentRoute()); return; }
+    if (t.closest("#quest-mine")) { state.questMine = !state.questMine; renderQuest(); return; }
+    if (t.closest("#quest-reset")) {
+      state.questKind = "all"; state.questMine = false; state.questQ = ""; $("quest-q").value = "";
+      renderQuest(); setHash(currentRoute()); return;
+    }
+    const cc = t.closest("[data-calc-cls]");
+    if (cc) { state.calcCls = cc.dataset.calcCls; renderCalc(); return; }
+    const cs = t.closest("[data-calc-stage]");
+    if (cs) { state.calcStage = Number(cs.dataset.calcStage); renderCalc(); return; }
+    if (t.closest("#calc-fill")) { calcFill(); renderCalc(); return; }
+    if (t.closest("#calc-save")) {
+      state.cls = state.calcCls; state.stage = state.calcStage; state.hp = state.calcHp; state.mp = state.calcMp;
+      state.picked = true; state.others.clear(); save(); renderNav(); renderCalc(); return;
+    }
+    const huntGo = t.closest("[data-hunt-go]");
+    if (huntGo) { e.preventDefault(); go("h-" + huntGo.dataset.huntGo, { from: here() }); return; }
     // 본문 안 링크(돌아가기 생김)
     const jump = t.closest("a[data-jump]");
     if (jump) { e.preventDefault(); go(jump.getAttribute("href").slice(1), { from: here() }); return; }
@@ -1527,17 +2036,55 @@
     box.closest(".chk").classList.toggle("on", box.checked);
     updateCheckCard(g);
   });
-  // 백과 카드는 펼칠 때 내용을 그려요.
-  $("b-kb").addEventListener("toggle", (e) => {
+  // 도감 줄·주제 카드는 펼칠 때 내용을 그려요.
+  function cardToggle(e) {
     const d = e.target;
-    if (!d.matches || !d.matches("details.kc")) return;
+    if (!d.matches || !d.matches("details[data-k]")) return;
     const key = d.dataset.k;
     if (d.open) {
       state.kbOpen.add(key);
       const body = d.querySelector(".kc-b");
       if (!body.innerHTML.trim()) body.innerHTML = kbBody(KB_BY[key]);
     } else state.kbOpen.delete(key);
+  }
+  $("b-kb").addEventListener("toggle", cardToggle, true);
+  $("quest-list").addEventListener("toggle", cardToggle, true);
+  $("hunt-list").addEventListener("toggle", (e) => {
+    const d = e.target;
+    if (!d.matches || !d.matches("details[data-h]")) return;
+    const key = d.dataset.h;
+    if (d.open) {
+      state.huntOpen.add(key);
+      const body = d.querySelector(".dx-b");
+      if (!body.innerHTML.trim()) body.innerHTML = groundBody(GROUND_BY[key]);
+    } else state.huntOpen.delete(key);
   }, true);
+  $("b-me").addEventListener("toggle", (e) => { if (e.target.id === "me-edit") state.meEdit = e.target.open; }, true);
+  // 레벨·체력·마력 칸(처음 화면 · 내 캐릭터 · 위쪽 패널). 치는 칸의 값은 건드리지 않고, 읽을 수 있는 값일 때만 저장해요.
+  // 「15만」처럼 한글을 조합하는 중에도 칸을 다시 쓰거나 포커스를 옮기지 않아요(조합 중이던 글자가 한 번 더 들어가지 않게).
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el.matches || !el.matches("input[data-stat]")) return;
+    const k = el.dataset.stat;
+    let n = parseNum(el.value);
+    if (n === undefined) return;
+    if (k === "lv" && n != null) n = Math.max(1, Math.min(99, n));
+    if (state[k] === n) return;
+    state[k] = n;
+    if (el.closest("#b-pick")) return;   // 처음 화면은 「시작하기」를 누를 때 저장해요.
+    state.picked = true;
+    save();
+    if (el.closest("#me-panel")) rerenderKeep(); else renderMeCards();
+  });
+  for (const [id, key] of [["calc-hp", "calcHp"], ["calc-mp", "calcMp"], ["calc-rate", "calcRate"]]) {
+    $(id).addEventListener("input", (e) => {
+      const t = String(e.target.value).replace(/[,\s]/g, "");
+      const n = key === "calcRate" ? (t === "" ? null : /^\d+(\.\d+)?$/.test(t) ? Number(t) : undefined) : parseNum(e.target.value);
+      if (n === undefined || state[key] === n) return;
+      state[key] = n;
+      renderCalc();
+    });
+  }
 
   $("pop-x").addEventListener("click", () => closeTerm(true));
   $("pop-go").addEventListener("click", () => openWord($("pop").dataset.term));
@@ -1552,7 +2099,7 @@
     const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
     if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
-      if (MOBILE.matches) { $("bar").classList.add("find-open"); $("find-btn").setAttribute("aria-expanded", "true"); measureBar(); }
+      if (FOLD.matches) { $("bar").classList.add("find-open"); $("find-btn").setAttribute("aria-expanded", "true"); measureBar(); }
       $("sq").focus();
       $("sq").select();
       return;
@@ -1596,16 +2143,19 @@
   }, (e) => e.target.blur());
   // 검색창에 들어가면 검색할 자료를 미리 받기 시작해요(실패는 실제로 찾을 때 알려요).
   $("sq").addEventListener("focus", () => { if (LAZY) NEED.search.forEach((p) => fetchPart(p).catch(() => {})); });
-  $("lib-tabs").addEventListener("keydown", (e) => {
+  $("guide-tabs").addEventListener("keydown", (e) => {
     const fwd = e.key === "ArrowRight", bk = e.key === "ArrowLeft";
     if (!fwd && !bk) return;
     e.preventDefault();
-    const i = LIBS.findIndex(([k]) => k === state.lib);
-    const next = LIBS[(i + (fwd ? 1 : LIBS.length - 1)) % LIBS.length][0];
-    go("lib-" + next);
-    withParts(needOf("lib-" + next), () => $("lt-" + next).focus());
+    const i = GTABS.findIndex(([r]) => r === guideTab());
+    const next = GTABS[(i + (fwd ? 1 : GTABS.length - 1)) % GTABS.length][0];
+    const to = next === "intro" ? "intro-" + state.introStep : next;
+    go(to);
+    withParts(needOf(to), () => { const b = $("gt-" + next.replace("lib-", "")); if (b) b.focus(); });
   });
 
+  searchBox("hunt-q", () => state.huntQ, (v) => { state.huntQ = v; renderHunt(); });
+  searchBox("quest-q", () => state.questQ, (v) => { state.questQ = v; renderQuest(); });
   searchBox("faq-q", () => state.faqQ, (v) => { state.faqQ = v; renderFaq(); });
   searchBox("g-q", () => state.gQ, (v) => { state.gQ = v; withParts(["gsearch"], renderGuides); });
   $("g-cats").addEventListener("click", (e) => {
@@ -1706,11 +2256,19 @@
     if (h && h !== currentRoute() && !go(h)) setHash(currentRoute());
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && freshen() && state.view === "today") rerenderKeep();
+    if (!document.hidden && freshen() && state.view === "me") rerenderKeep();
   });
 
   /* ---------- Start ---------- */
+  // 자료 기준 날짜: 패치 기록의 가장 최근 날짜(MM-DD). 영상 수는 영상 목록에서.
+  {
+    const [mm, dd] = CONTENT.news[0][0].split("-");
+    $("asof-top").textContent = `${mm}.${dd} 기준`;
+    $("asof-foot").textContent = `${Number(mm)}월 ${Number(dd)}일 패치`;
+    $("asof-videos").textContent = String(DATA.length);
+  }
   load();
+  applyTheme();
   loadChecks();
   const start = decodeURIComponent(location.hash.slice(1));
-  if (!(start && go(start))) go(state.picked ? "today" : "pick");
+  if (!(start && go(start))) go(state.picked ? "me" : "pick");
