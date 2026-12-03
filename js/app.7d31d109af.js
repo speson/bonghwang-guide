@@ -1110,7 +1110,7 @@
       const need = expNeeded(q.stat, cur, q.v, cls);
       if (need) {
         const hours = rate ? need.exp / (rate * 1e8) : null;
-        more = `<div class="pg-n" data-exp="${Math.round(need.exp)}">필요한 경험치 약 <b>${man(need.exp)}</b>(십억경 ${fmtN(Math.ceil(need.exp / 1e9))}개) ${need.src} ${chip("check", "확인 필요")}${hours != null ? ` · 시간당 ${fmtN(rate)}억이면 약 <b>${hours >= 10 ? fmtN(hours) : Math.round(hours * 10) / 10}시간</b> ${chip("calc", "계산")}` : " · 시간당 경험치를 넣으면 예상 시간이 나와요"}</div>`;
+        more = `<div class="pg-n" data-exp="${Math.round(need.exp)}">필요한 경험치 약 <b>${man(need.exp)}</b>(십억경 ${fmtN(Math.ceil(need.exp / 1e9))}개) ${need.src}${hours != null ? ` · 시간당 ${fmtN(rate)}억이면 약 <b>${hours >= 10 ? fmtN(hours) : Math.round(hours * 10) / 10}시간</b> ${chip("calc", "계산")}` : " · 시간당 경험치를 넣으면 예상 시간이 나와요"}</div>`;
       } else {
         more = `<div class="pg-n">필요한 경험치 ${nodata()} 이 구간(${q.stat} ${man(cur)} → ${man(q.v)})의 환산 수치가 자료에 없어요.</div>`;
       }
@@ -1140,7 +1140,7 @@
     $("calc-out").innerHTML = `${order.join("")}
       <details class="more" open><summary><span>계산 기준 · 경험치 환산</span></summary><div class="more-b">
         <ul class="ul">${[...CONTENT.promoNotes, ...CONTENT.expRateNotes].map((x) => `<li>${x}</li>`).join("")}</ul>
-        <p class="tnote">「필요한 경험치」와 「예상 시간」은 환산 수치가 자료에 있는 구간만 계산해요. 지금은 도적의 체력 100만 이상 구간뿐이고, 나머지 구간은 「자료에 없음」으로 나와요. 시간당 경험치는 게임에서 <code>/타이머 시작</code> → 사냥 → <code>/타이머 종료</code>로 잰 값을 억 단위로 넣어요. ${chip("notice", "공지 11-18")}</p>
+        <p class="tnote">「필요한 경험치」와 「예상 시간」은 운영진 경험치표(2026-12-03 기준)에 있는 구간만 계산하고, 표에 없는 구간은 「자료에 없음」으로 나와요. 시간당 경험치는 게임에서 <code>/타이머 시작</code> → 사냥 → <code>/타이머 종료</code>로 잰 값을 억 단위로 넣어요. ${chip("notice", "공지 11-18")}</p>
       </div></details>`;
   }
   function calcFill() {
