@@ -2,13 +2,17 @@
   const CATS = ["전체", "가이드", "시스템", "제작·생활", "직업·마법", "사냥터·지역", "파티·토벌", "PvP", "이벤트", "꾸밈", "소식"];
   const S = GUIDE.stageNames;
   const C = GUIDE.classNames;
-  const MENUS = [["me", "내 캐릭터"], ["hunt", "사냥터"], ["quest", "퀘스트"], ["calc", "계산기"], ["guide", "가이드"]];
-  // 화면(v-<이름>). intro·kb(직업·주제)·lib(디스코드 공략·영상·질문·용어·패치)는 「가이드」 메뉴 아래예요.
-  const VIEWS = ["pick", "me", "hunt", "quest", "calc", "guide", "intro", "kb", "lib", "search"];
-  const MENU_OF = { me: "me", hunt: "hunt", quest: "quest", calc: "calc", guide: "guide", intro: "guide", kb: "guide", lib: "guide" };
+  // 메뉴는 찾는 순서대로예요: 찾기(첫 화면) → 어디서 사냥하나 → 무엇을 어디서 받나 → 내 캐릭터(오늘 할 일·승급 계산기) → 읽을거리.
+  const MENUS = [["home", "찾기"], ["hunt", "사냥터"], ["quest", "퀘스트"], ["me", "내 캐릭터"], ["guide", "가이드"]];
+  // 화면(v-<이름>). 검색 결과(search)는 찾기 화면(v-home) 안에 그려요. 승급 계산기(calc)는 「내 캐릭터」 메뉴 아래,
+  // intro·kb(직업·주제)·diff(봉황은 이게 달라요)·lib(디스코드 공략·영상·질문·용어·패치)는 「가이드」 메뉴 아래예요.
+  const VIEWS = ["home", "me", "hunt", "quest", "calc", "guide", "intro", "kb", "diff", "lib"];
+  const MENU_OF = { home: "home", search: "home", me: "me", calc: "me", hunt: "hunt", quest: "quest", guide: "guide", intro: "guide", kb: "guide", diff: "guide", lib: "guide" };
+  const METABS = [["me", "내 캐릭터"], ["calc", "승급 계산기"]];
+  const PXM = `<svg class="pxm" aria-hidden="true"><use href="#px-bh"/></svg>`;
   const LIBS = [["guides", "디스코드 공략"], ["videos", "영상 도감"], ["faq", "질문 모음"], ["words", "용어 사전"], ["news", "패치 기록"]];
   // 가이드 하위 탭: [주소, 이름]
-  const GTABS = [["guide", "가이드 홈"], ["intro", "입문 코스"], ["topics", "직업·주제"], ...LIBS.map(([k, n]) => ["lib-" + k, n])];
+  const GTABS = [["guide", "가이드 홈"], ["intro", "입문 코스"], ["topics", "직업·주제"], ["diff", "봉황은 이게 달라요"], ...LIBS.map(([k, n]) => ["lib-" + k, n])];
   // 사냥터 도감 구간 칩: 승급 전은 레벨 구간, 그 뒤는 승급 단계
   const BANDS = [["all", "전체"], ["b1", "Lv 1~29"], ["b2", "Lv 30~69"], ["b3", "Lv 70~98"], ["s0", "Lv 99"], ["s1", "1차"], ["s2", "2차"], ["s3", "3차"], ["s4", "4차"], ["s5", "5차"]];
   const BAND_NAME = Object.fromEntries(BANDS);
@@ -16,8 +20,6 @@
   const LIB_NAME = Object.fromEntries(LIBS);
   const CIRC = ["", "①", "②", "③", "④", "⑤"];
   const MOBILE = matchMedia("(max-width: 720px)");
-  // 이 너비 아래에서는 검색칸이 아이콘으로 접혀요(CSS와 같은 값).
-  const FOLD = matchMedia("(max-width: 960px)");
   const CLASS_VIDEOS = ["1eXWNbVvjZ0", "sIKdeChAtow", "wYOEp9sTzI8", "J_bcvfiHu2I", "vQQO3bMAWB0", "cj8RONghN7U"];
   const PREF = "bonghwang-guide:v4";
   const OLD_PREFS = ["bonghwang-guide:v3", "bonghwang-videos:v2"];
@@ -25,7 +27,9 @@
   const INTRO_LEAD = "메이플스토리 월드에서 옛 바람의나라를 다시 연 서버 「신바람: 봉황」의 공략이에요(넥슨 바람의나라 클래식과는 다른 곳이에요). 공식 디스코드 공지·공략 글·질문게시판·채팅과 공식 유튜브 영상을 모아, 가장 최근 공지를 먼저 따라 정리했어요.";
   // 옛 주소(탭·섹션 id) → 새 자리. "주소#요소"면 그 요소로 가요.
   // 2026-12-01 메뉴(오늘 · 입문 코스 · 백과 · 자료실)와 그 전 탭 구조의 주소를 모두 받아요.
+  // 2026-12-05부터 첫 화면은 찾기(#home)예요. 옛 「내 캐릭터 고르기」(#pick)는 내 캐릭터로, 옛 검색 결과(#search)는 찾기로 가요.
   const LEGACY = {
+    pick: "me", search: "home", find: "home",
     today: "me", start: "intro-1", grow: "me", daily: "me", stageview: "me#t-goal", checklist: "me#t-todo",
     class: "k-class", disc: "k-class#disc", gear: "topics#kbs-gear", quests: "quest-grade", route99: "intro-4#route99", where: "quest",
     kb: "quest", "kb-all": "quest", "kb-daily": "quest-daily", "kb-grade": "quest-grade", "kb-raid": "quest-raid", "kb-craft": "quest-craft",
@@ -57,7 +61,7 @@
   });
 
   const state = {
-    view: "me", cls: "전사", stage: 0, picked: false, introStep: 1,
+    view: "home", cls: "전사", stage: 0, picked: false, introStep: 1,
     // 내 캐릭터 값(안 넣었으면 null). 승급한 캐릭터의 레벨은 99로 봐요(myLv).
     lv: null, hp: null, mp: null, theme: "dark", meEdit: false,
     huntBand: "all", huntCls: "all", huntParty: "all", huntMine: false, huntQ: "", huntOpen: new Set(),
@@ -131,7 +135,8 @@
   // 화면마다 먼저 받아 둘 묶음
   const NEED = {
     intro: ["intro"], kb: ["kb", "faq", "gmeta"], hunt: ["hunt"],
-    guides: ["gmeta", "guides"], videos: ["videos"], faq: ["faq"], words: ["words"], news: ["news"],
+    // 질문의 답 카드는 받는 곳(kb)과 공략 글 주소(gmeta)도 써요.
+    guides: ["gmeta", "guides"], videos: ["videos"], faq: ["faq", "kb", "gmeta"], words: ["words"], news: ["news"],
     search: ["kb", "intro", "faq", "words", "gmeta", "guides", "videos", "news", "hunt"],
   };
   const HAVE = new Set(LAZY ? [] : PARTS);
@@ -186,7 +191,7 @@
       retryLoad = () => withParts(need, fn);
       loadNote("fail");
       // 처음 여는 주소의 자료를 못 받았으면 빈 화면 대신 첫 화면을 보여 줘요.
-      if (VIEWS.every((v) => $("v-" + v).hidden)) go(state.picked ? "me" : "pick");
+      if (VIEWS.every((v) => $("v-" + v).hidden)) go("home");
     });
     return true;
   }
@@ -339,7 +344,7 @@
 
   /* ---------- Highlight helpers ---------- */
   const stHit = (m) => Array.isArray(m.st) && m.st[0] <= state.stage && state.stage <= m.st[1];
-  const clsHit = (m) => Array.isArray(m.cls) && m.cls.includes(state.cls);
+  const clsHit = (m) => state.picked && Array.isArray(m.cls) && m.cls.includes(state.cls);
   function hitCls(m) {
     const out = [];
     if (stHit(m)) out.push("now");
@@ -490,7 +495,7 @@
       const st = i < s ? "past" : i === s ? "now" : "";
       const q = GUIDE.classes[cls].unsure.includes(i) ? `<i class="q" title="확인 필요">?</i>` : "";
       return `<li class="${st}"><button type="button" data-stage-go="${i}" aria-pressed="${i === s}" aria-label="${name}${t ? " " + t : ""}">
-        <span class="sv-dot" aria-hidden="true">${i === s ? "鳳" : ""}</span><span class="sv-s">${name}</span><span class="sv-t">${t || "—"}${q}</span></button></li>`;
+        <span class="sv-dot" aria-hidden="true">${i === s ? PXM : ""}</span><span class="sv-s">${name}</span><span class="sv-t">${t || "—"}${q}</span></button></li>`;
     }).join("");
   }
   function routeTable() {
@@ -512,10 +517,10 @@
   function classPick() {
     return `<div class="classpick" role="group" aria-label="직업 고르기">${C.map((c) =>
       `<button class="opt" type="button" data-cls="${c}" aria-pressed="${state.picked && c === state.cls}">${c}</button>`).join("")}</div>
-      <p class="tnote">고르면 「내 캐릭터」 화면과 도감이 그 직업에 맞춰 바뀌어요. 위쪽 「내 캐릭터」에서 언제든 바꿀 수 있어요.</p>`;
+      <p class="tnote">고르면 「내 캐릭터」 화면과 도감이 그 직업에 맞춰 바뀌어요. 위쪽 「내 직업으로 거르기」에서 언제든 바꿀 수 있어요.</p>`;
   }
   function introDone() {
-    return `<div class="introdone"><p>입문 코스는 여기까지예요. 매일은 「내 캐릭터」에서 오늘 할 일과 갈 사냥터를 챙기고, 궁금한 건 위 검색창이나 도감에서 찾아요.</p>
+    return `<div class="introdone"><p>입문 코스는 여기까지예요. 매일은 「내 캐릭터」에서 오늘 할 일과 갈 사냥터를 챙기고, 궁금한 건 「찾기」나 도감에서 찾아요.</p>
       <div class="filter-row"><button class="btn" type="button" data-nav="hunt">사냥터 도감</button><button class="btn" type="button" data-nav="quest">퀘스트 도감</button><button class="btn" type="button" data-nav="lib-faq">질문 모음</button></div></div>`;
   }
 
@@ -609,8 +614,7 @@
   }
   const CUSTOM = { checklist, routeTable, groundTips, rewardTb, classPick, introDone };
 
-  /* ---------- 처음 들어온 화면: 내 캐릭터 고르기 ---------- */
-  let pickTouched = { cls: false, stage: false };
+  /* ---------- 내 캐릭터 값 입력 칸 ---------- */
   // 레벨·체력·마력 입력 칸. 값은 state에서 읽어 채우고, 치는 동안에는 칸을 다시 그리지 않아요(statInput).
   function statFields(pre) {
     const v = (n) => (n == null ? "" : String(n));
@@ -621,27 +625,8 @@
       <label class="field">마력<input id="${pre}-mp" data-stat="mp" type="text" inputmode="numeric" autocomplete="off" placeholder="장비 뺀 값" value="${v(state.mp)}"></label>
     </div>`;
   }
-  function renderPick() {
-    const on = (k, v) => pickTouched[k] && state[k] === v;
-    $("b-pick").innerHTML = `<div class="pick-card">
-      <div class="pick-top"><span class="seal" aria-hidden="true">鳳</span><div><p class="eyebrow">신바람:봉황 · 내 캐릭터에 맞춘 도감</p><h1>봉황 길잡이</h1></div></div>
-      <p class="lead">내 캐릭터를 넣으면 지금 갈 사냥터, 다음 승급까지 남은 양, 오늘 할 일, 내 직업 소식을 그에 맞춰 보여 드려요.</p>
-      <div class="pick-q"><span class="pick-k" id="pk-cls">직업</span><div class="me-opts" role="group" aria-labelledby="pk-cls">${C.map((c) =>
-        `<button class="opt" type="button" data-pick-cls="${c}" aria-pressed="${on("cls", c)}">${c}<small>${esc(GUIDE.classes[c].role)}</small></button>`).join("")}</div></div>
-      <div class="pick-q"><span class="pick-k" id="pk-st">승급 단계</span><div class="me-opts" role="group" aria-labelledby="pk-st">${S.map((s, i) =>
-        `<button class="opt" type="button" data-pick-stage="${i}" aria-pressed="${on("stage", i)}">${s}</button>`).join("")}</div></div>
-      <div class="pick-q"><span class="pick-k">레벨 · 체력 · 마력 <small style="font-weight:400">(비워 둬도 돼요)</small></span>${statFields("pk")}
-        <p class="save-note">고른 값은 이 브라우저에만 저장돼요. 체력·마력은 장비를 뺀 값(채팅 <code>/승급</code>에 나오는 값)을 넣어요. 「15만」처럼 써도 돼요.</p></div>
-      <button class="btn primary pick-go" type="button" data-pick-go>${state.cls} · ${S[state.stage]}${ro(S[state.stage])} 시작하기 →</button>
-      <div class="pick-alt">
-        <button class="pick-new" type="button" data-pick-new><b>막 시작했어요</b><span>입문 코스에서 서버 소개, 직업 고르기, 처음 30분, 1~99 사냥 루트를 순서대로 봐요.</span></button>
-        <button class="linkbtn" type="button" data-pick-skip>고르지 않고 기본값(전사 · ~99)으로 둘러보기</button>
-      </div>
-      <p class="pick-note">비공식 팬 공략이에요. 넥슨·메이플스토리 월드·신바람 운영진과 관계없어요.</p>
-    </div>`;
-  }
 
-  /* ---------- 내 캐릭터(처음 화면) ---------- */
+  /* ---------- 내 캐릭터 ---------- */
   function foldBox(f) {
     const [first, ...rest] = f.blocks;
     const head = first && first.t === "h" ? first : null;
@@ -807,12 +792,12 @@
     const empty = state.hp == null && state.mp == null && (s > 0 || state.lv == null);
     $("b-me").innerHTML = `
       <div class="me-top">
-        <div class="me-id"><h2 class="th-name"><span class="me-seal" aria-hidden="true">鳳</span>${cls} · ${S[s]}${title ? ` <em>${title}${unsure}</em>` : ""}</h2>
+        <div class="me-id"><h2 class="th-name">${PXM}${cls} · ${S[s]}${title ? ` <em>${title}${unsure}</em>` : ""}</h2>
           <div class="me-stats" id="me-stats">${meStats()}</div></div>
         <ol class="sv-track" aria-label="${cls} 승급 단계 (누르면 그 단계로 바뀌어요)">${trackHtml(cls, s)}</ol>
         <p class="hero-sub">${esc(g.label)} · ${esc(g.exp)} · ${esc(k.role)}</p>
-        <details class="me-edit" id="me-edit"${state.meEdit || empty ? " open" : ""}><summary>내 캐릭터 값 넣기·고치기</summary>
-          <div class="me-form">
+        <details class="me-edit" id="me-edit"${state.meEdit || empty || !state.picked ? " open" : ""}><summary>내 캐릭터 값 넣기·고치기</summary>
+          <div class="me-form">${state.picked ? "" : `<p class="note" id="me-unpicked">직업을 아직 고르지 않았어요. 지금은 ${cls} · ${S[s]} 기준으로 보여 드려요. 아래에서 고르면 그에 맞춰 바뀌어요.</p>`}
             <div class="me-group"><span class="me-k" id="mf-cls">직업</span><div class="me-opts" role="group" aria-labelledby="mf-cls">${C.map((c) => `<button class="opt" type="button" data-cls="${c}" aria-pressed="${c === cls}">${c}</button>`).join("")}</div></div>
             <div class="me-group"><span class="me-k" id="mf-st">승급</span><div class="me-opts" role="group" aria-labelledby="mf-st">${S.map((n, i) => `<button class="opt" type="button" data-stage-go="${i}" aria-pressed="${i === s}">${n}</button>`).join("")}</div></div>
             ${statFields("mf")}
@@ -878,19 +863,7 @@
     const out = [];
     const cs = CHECK_OF[c.key] || [];
     if (cs.length) out.push(`<div class="kc-lede"><b>「내 캐릭터」 오늘 할 일에서</b>${cs.map((x) => `<div>${x.text}</div>`).join("")}</div>`);
-    if (c.w) {
-      const w = c.w;
-      const rows = [["받는 NPC", noData(w.npc)], ["위치", noData(w.where)], ["가는 길·하는 법", w.how || `<span class="wh-nodata">자료에 없음</span>`], ["조건", w.cond || "—"]];
-      if (c.key === "tb") {
-        const t = WHERE_BY[CONTENT.stageTb[state.stage]];
-        if (t) rows.push([`${S[state.stage]} 토벌대장`, `${t.npc} · ${t.where}`]);
-      }
-      if (w.reset) rows.push(["초기화", w.reset]);
-      rows.push(["확실도", sureCell(w)]);
-      out.push(`<dl class="kc-facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`);
-      if (w.conflict) out.push(`<div class="kc-box diff"><b>자료끼리 다른 점</b>${w.conflict}</div>`);
-      if (w.detail) out.push(`<div class="kc-box"><b>더 알아 둘 것</b>${w.detail}</div>`);
-    }
+    if (c.w) out.push(ansQuest(c));
     if (c.once) {
       out.push(`<h4 class="kc-k">한 번만 하는 퀘스트 · ${esc(c.once.note)}</h4><dl class="kc-facts">${c.once.head.map((h, i) => `<dt>${h}</dt><dd>${c.once.c[i]}</dd>`).join("")}</dl>`);
     }
@@ -904,7 +877,6 @@
     if (c.guides.length) rel.push(["디스코드 공략", c.guides.map((id) => `<a href="#g${id}" data-guide-go="${id}">${GUIDE_BY_ID[id].title}</a>`)]);
     if (c.videos.length) rel.push(["영상", c.videos.map((id) => `<a href="#${id}" data-jump>${esc(byId[id].title)}</a>`)]);
     if (c.rel.length) rel.push(["관련 카드", c.rel.map((k) => `<a href="#k-${k}" data-where-go="${k}">${KB_BY[k].title}</a>`)]);
-    if (c.w && c.w.src) rel.push(["출처", [c.w.src]]);
     if (rel.length) out.push(`<div class="kc-rel">${rel.map(([k, v]) => `<div class="rl"><span class="rk">${k}</span><span class="rv">${v.map((x) => `<span>${x}</span>`).join("")}</span></div>`).join("")}</div>`);
     return out.join("");
   }
@@ -958,7 +930,7 @@
       `<section class="kb-sec" id="qs-${k}" aria-label="${name}">${state.questKind === "all" ? `<h3 class="sec">${name} <small>${a.length}개</small></h3>` : ""}${k === "grade" && CONTENT.kbNotes.grade ? `<p class="kb-note">${CONTENT.kbNotes.grade}</p>` : ""}
         <div class="dex-list dex-quest">${QUEST_HD}${a.map(questRow).join("")}</div></section>`).join("")
       : `<p class="empty">${qRaw ? `"${esc(qRaw)}"에 맞는 퀘스트가 없어요.` : "이 조건에 맞는 퀘스트가 없어요."} 종류를 '전체'로 바꾸거나 「필터 지우기」를 눌러 보세요.</p>`;
-    $("quest-count").textContent = `${qRaw ? `"${qRaw}" 검색 결과 ` : ""}퀘스트 ${items.length}개 / 전체 ${all.length}개 · 왼쪽에 붉은 줄이 있는 건 오늘 할 일에 들어 있는 것 · 누르면 펼쳐져요`;
+    $("quest-count").textContent = `${qRaw ? `"${qRaw}" 검색 결과 ` : ""}퀘스트 ${items.length}개 / 전체 ${all.length}개 · 왼쪽에 금빛 줄이 있는 건 오늘 할 일에 들어 있는 것`;
   }
 
   /* ---------- 가이드 › 직업·주제 (받는 곳이 없는 주제 카드 + 직업 페이지) ---------- */
@@ -967,12 +939,13 @@
     const secs = CONTENT.kbGroups.map(([k, n]) => {
       const cs = KB.filter((c) => !c.w && c.group === k);
       if (!cs.length && k !== "class") return "";
-      const classes = k === "class" ? `<div class="kc-classes">${C.map((c) => `<button class="kc-cls" type="button" data-tab-go="k-class-${SLUG[c]}"><b>${c === state.cls ? `<span class="me-seal" aria-hidden="true">鳳</span>` : ""}${c} 직업 페이지</b><span>${esc(GUIDE.classes[c].role)}${c === state.cls ? " · 내 직업" : ""}</span></button>`).join("")}</div>` : "";
+      const classes = k === "class" ? `<div class="kc-classes">${C.map((c) => `<button class="kc-cls" type="button" data-tab-go="k-class-${SLUG[c]}"><b>${state.picked && c === state.cls ? PXM : ""}${c} 직업 페이지</b><span>${esc(GUIDE.classes[c].role)}${state.picked && c === state.cls ? " · 내 직업" : ""}</span></button>`).join("")}</div>` : "";
       return `<section class="kb-sec" id="kbs-${k}" aria-label="${n}"><h3 class="sec">${n} <small>${cs.length + (k === "class" ? C.length : 0)}개</small></h3>${classes}${cs.map(kbCard).join("")}</section>`;
     });
     // 직업을 맨 앞에 둬요.
     const order = [...secs.filter((x) => x.includes('id="kbs-class"')), ...secs.filter((x) => x && !x.includes('id="kbs-class"'))];
-    $("b-kb").innerHTML = `<div class="sec-head"><h2>직업 · 주제</h2><p>직업 페이지 4개와, 퀘스트처럼 받는 곳이 따로 없는 주제 카드(칼승·풀승, 장비 순서, 무기·방어구 옵션, 지역 무기 재료, 돈 벌기, 시세)예요. 받는 NPC가 있는 주제는 <a href="#quest" data-tab-go="quest">퀘스트 도감</a>에 있어요.</p></div>${order.join("")}`;
+    $("kb-title").textContent = "직업 · 주제";
+    $("b-kb").innerHTML = `<p class="win-lead">받는 NPC가 있는 주제는 <a href="#quest" data-tab-go="quest">퀘스트 도감</a>에 있어요.</p>${order.join("")}`;
   }
 
   /* ---------- 사냥터 도감 ---------- */
@@ -1062,9 +1035,9 @@
     const items = GROUNDS.filter((g) => groundMatch(g, q));
     $("hunt-list").innerHTML = items.length
       ? `<div class="dex-list dex-hunt">${HUNT_HD}${items.map(groundRow).join("")}</div>`
-      : `<p class="empty">${qRaw ? `"${esc(qRaw)}"에 맞는 사냥터가 없어요.` : state.huntMine && !who ? "승급 전 캐릭터는 레벨을 넣어야 맞는 곳을 골라 드려요. 위쪽 「내 캐릭터」에서 레벨을 넣어 보세요." : "이 조건에 맞는 사냥터가 자료에 없어요."} 구간을 '전체'로 바꾸거나 「필터 지우기」를 눌러 보세요.</p>`;
+      : `<p class="empty">${qRaw ? `"${esc(qRaw)}"에 맞는 사냥터가 없어요.` : state.huntMine && !who ? "승급 전 캐릭터는 레벨을 넣어야 맞는 곳을 골라 드려요. 「내 캐릭터」 화면에서 레벨을 넣어 보세요." : "이 조건에 맞는 사냥터가 자료에 없어요."} 구간을 '전체'로 바꾸거나 「필터 지우기」를 눌러 보세요.</p>`;
     const fits = items.filter(recFor).length;
-    $("hunt-count").textContent = `${qRaw ? `"${qRaw}" 검색 결과 ` : ""}사냥터 ${items.length}곳 / 전체 ${GROUNDS.length}곳${fits ? ` · 내 캐릭터에 맞는 곳 ${fits}곳(붉은 줄)` : ""} · 누르면 펼쳐져요`;
+    $("hunt-count").textContent = `${qRaw ? `"${qRaw}" 검색 결과 ` : ""}사냥터 ${items.length}곳 / 전체 ${GROUNDS.length}곳${fits ? ` · 내 캐릭터에 맞는 곳 ${fits}곳(금빛 줄)` : ""}`;
     $("hunt-notes").innerHTML = CONTENT.groundNotes
       ? `<details class="more"><summary><span>사냥 공통 규칙 ${CONTENT.groundNotes.length}줄 (배극 채널 · 두루마리 · 그룹 보너스 · /타이머)</span></summary><div class="more-b"><ul class="ul">${CONTENT.groundNotes.map((t) => `<li>${t}</li>`).join("")}</ul>
         <p class="tnote">권장 구간과 「많이 꼽힌 곳」은 공지·영상과 디스코드 유저 답을 모은 것이에요. 「유저 답」 표시가 붙은 줄은 공지에 없는 내용이에요. 비어 있는 칸은 자료에 없어서 비워 뒀어요.</p></div></details>` : "";
@@ -1152,18 +1125,18 @@
   /* ---------- 가이드 첫 화면 ---------- */
   function renderGuide() {
     const tile = (go, name, n, text) => `<button class="tile" type="button" data-nav="${go}"><b>${name}${n ? `<small>${n}</small>` : ""}</b><span>${text}</span></button>`;
-    $("b-guide").innerHTML = `<div class="sec-head"><h2>가이드</h2><p>순서대로 읽는 글과 출처별 원본 자료예요. 찾아볼 때는 위 검색창이나 사냥터·퀘스트 도감이 빨라요.</p></div>
+    $("b-guide").innerHTML = `
       <h3 class="sec">처음이라면</h3>
       <div class="hub">${tile("intro", "입문 코스", "5단계", "서버 소개 → 직업 고르기 → 처음 30분 → 1~99 사냥 루트 → 99가 되면. 한 화면에 한 단계씩 읽어요.")}
-        ${tile("k-class", `${state.cls} 직업 페이지`, "내 직업", "칭호, 승급 단계별 마법·장비, 디스코드 직업 채널에서 모은 운용법.")}
+        ${tile("diff", "봉황은 이게 달라요", `${CONTENT.diff.length}개`, "공식 공지·패치노트가 신규·대신이라고 직접 말한 것.")}
+        ${tile("k-class", `${state.cls} 직업 페이지`, state.picked ? "내 직업" : "", "칭호, 승급 단계별 마법·장비, 디스코드 직업 채널에서 모은 운용법.")}
         ${tile("topics", "직업 · 주제 카드", "", "네 직업 페이지와 칼승·풀승, 장비 순서, 무기·방어구 옵션, 돈 벌기, 시세.")}</div>
       <h3 class="sec">출처별 자료</h3>
       <div class="hub">${tile("lib-guides", "디스코드 공략", `${GUIDES.length}개`, "공식 디스코드 #공략 포럼 글의 원문·댓글과 요점 정리, 글 뒤에 바뀐 점.")}
         ${tile("lib-videos", "영상 도감", `${DATA.length}개`, "공식 유튜브 영상을 화면 자막으로 읽어 정리했어요.")}
         ${tile("lib-faq", "질문 모음", `${CONTENT.faq.length}개`, "#질문게시판·#자주묻는질문에서 자주 나온 질문과 답.")}
         ${tile("lib-words", "용어 사전", `${CONTENT.words.length}개`, "채팅과 공략에 나오는 말 풀이.")}
-        ${tile("lib-news", "패치 기록", `${CONTENT.news.length}일`, "날짜별 주요 패치와, 영상이 나온 뒤 바뀐 점.")}</div>
-      <p class="tnote">자료끼리 다르면 최신 운영진 공지 → 운영진 공략글 → 유저 공략글 → 채팅 → 영상 순서로 따랐어요. 글 옆 작은 표시(공지 · 유저 · 영상 …)가 출처예요. 읽는 법은 맨 아래 「출처 표시 읽는 법」에 있어요.</p>`;
+        ${tile("lib-news", "패치 기록", `${CONTENT.news.length}일`, "날짜별 주요 패치와, 영상이 나온 뒤 바뀐 점.")}</div>`;
   }
 
   function discStages(t) {
@@ -1218,12 +1191,13 @@
     const unsureNote = k.unsure.length ? ` <span class="note">「?」 칭호는 공지에 없어 채팅·글에서 확인한 이름이에요.</span>` : "";
     const guides = GUIDES.filter((g) => g.cat === "직업:" + cls);
     const mine = cls === state.cls;
+    $("kb-title").textContent = `${cls} 직업 페이지`;
     $("b-kb").innerHTML = `
       <div class="cls-head"><button class="btn small" type="button" data-nav="topics">← 직업 · 주제</button>
-        <div class="chips" role="group" aria-label="직업 페이지">${C.map((c) => `<button class="chip" type="button" data-nav="k-class-${SLUG[c]}" aria-pressed="${c === cls}">${c}${c === state.cls ? " · 내 직업" : ""}</button>`).join("")}</div></div>
+        <div class="chips" role="group" aria-label="직업 페이지">${C.map((c) => `<button class="chip" type="button" data-nav="k-class-${SLUG[c]}" aria-pressed="${c === cls}">${c}${state.picked && c === state.cls ? " · 내 직업" : ""}</button>`).join("")}</div></div>
       <div class="hero">
         <div class="hero-top"><h2>${cls}</h2><span class="exp">${esc(k.role)}</span></div>
-        <p class="hero-sub">주 능력치 <b>${esc(k.stat)}</b> · 무기 <b>${esc(k.weapon)}</b> · ${mine ? "내 직업이에요. 위쪽 「내 캐릭터」에서 바꿔요" : `<button class="linkbtn" type="button" data-cls="${cls}" style="margin:0">${cls}${ro(cls)} 내 직업 바꾸기</button>`}</p>
+        <p class="hero-sub">주 능력치 <b>${esc(k.stat)}</b> · 무기 <b>${esc(k.weapon)}</b> · ${mine && state.picked ? "내 직업이에요" : `<button class="linkbtn" type="button" data-cls="${cls}" style="margin:0">${cls}${ro(cls)} 내 직업 바꾸기</button>`}</p>
         <ol class="sv-track sv-track--class" aria-label="승급 칭호">${trackHtml(cls, state.stage)}</ol>
         <p class="intro">${k.intro}${unsureNote}</p>
       </div>
@@ -1248,12 +1222,13 @@
   /* ---------- 가이드 › 디스코드 공략 · 영상 도감 · 질문 모음 · 용어 사전 · 패치 기록 (옛 자료실) ---------- */
   function renderLib() {
     LIBS.forEach(([k]) => { $("ls-" + k).hidden = k !== state.lib; });
+    $("lib-title").textContent = LIB_NAME[state.lib];
     ({ guides: renderGuides, videos: renderVideos, faq: renderFaq, words: renderWords, news: renderNews })[state.lib]();
   }
   function faqItem(f, qRaw, open, pre) {
     return `<details class="qa ${hitCls(f)}" id="${pre}${f.i}"${open ? " open" : ""}>
       <summary><span>${highlight(f.q, qRaw)}</span>${hitBadge(f)}</summary>
-      <div class="qa-a">${highlight(f.a, qRaw)}</div>
+      <div class="qa-a">${ansFaq(f, qRaw)}</div>
     </details>`;
   }
   function renderFaq() {
@@ -1272,8 +1247,8 @@
       group = group.slice().sort((a, b) => rank(a) - rank(b));
       return `<h3 class="sec">${t}</h3>${group.map((f) => faqItem(f, qRaw, !!q, "faq-")).join("")}`;
     }).join("");
-    $("faq-list").innerHTML = html || `<p class="empty">"${esc(qRaw)}"에 맞는 질문이 없어요. 다른 낱말로 찾거나 위 전체 검색을 써 보세요.</p>`;
-    $("faq-count").textContent = q ? `"${qRaw}" 검색 결과 ${items.length}개` : `질문 ${items.length}개 · 누르면 답이 펼쳐져요`;
+    $("faq-list").innerHTML = html || `<p class="empty">"${esc(qRaw)}"에 맞는 질문이 없어요. 다른 낱말로 찾거나 「찾기」에서 전체 검색을 써 보세요.</p>`;
+    $("faq-count").textContent = q ? `"${qRaw}" 검색 결과 ${items.length}개` : `질문 ${items.length}개`;
     const open = CONTENT.faqOpen.filter((t) => !q || plain(t).toLowerCase().includes(q));
     $("faq-open").innerHTML = open.length && (q || state.faqTopic === "전체")
       ? `<details class="more"${q ? " open" : ""}><summary><span>아직 답을 못 찾은 질문 ${open.length}개</span></summary><div class="more-b"><p class="sub">#질문게시판에 여러 번 올라왔지만 답이 없거나 엉뚱했던 질문이에요. 게임 안이나 디스코드에서 직접 확인해 보세요.</p><ul class="ul">${open.map((t) => `<li>${highlight(t, qRaw)}</li>`).join("")}</ul></div></details>`
@@ -1428,7 +1403,7 @@
           ${w.aka.length ? `<div class="aka">비슷한 말 · ${highlight(esc(w.aka.join(", ")), qRaw)}</div>` : ""}
         </div>`).join("")}</dl>`;
     }).join("");
-    $("word-list").innerHTML = html || `<p class="empty">"${esc(qRaw)}"는 사전에 없어요. 「질문 모음」이나 위 전체 검색에서 찾아보세요.</p>`;
+    $("word-list").innerHTML = html || `<p class="empty">"${esc(qRaw)}"는 사전에 없어요. 「질문 모음」이나 「찾기」에서 찾아보세요.</p>`;
     $("word-count").textContent = q ? `"${qRaw}" 검색 결과 ${items.length}개` : `용어 ${items.length}개`;
   }
 
@@ -1464,9 +1439,10 @@
   function cardHtml(d) {
     const q = state.q.trim();
     const ql = q.toLowerCase();
-    const other = d.bullets.filter((b) => b.cls && b.cls !== state.cls);
+    // 직업을 안 골랐으면(전체) 모든 직업 내용을 보여요.
+    const other = state.picked ? d.bullets.filter((b) => b.cls && b.cls !== state.cls) : [];
     const showOther = state.others.has(d.id) || (ql && other.some((b) => bulletText(b).includes(ql)));
-    const shown = showOther ? d.bullets : d.bullets.filter((b) => !b.cls || b.cls === state.cls);
+    const shown = showOther || !state.picked ? d.bullets : d.bullets.filter((b) => !b.cls || b.cls === state.cls);
     const isOpen = state.all || state.open.has(d.id) || (ql && shown.some((b) => bulletText(b).includes(ql)));
     const stageCls = d.stage === "종료" ? "stage done" : "stage";
     const bullets = shown.map((b) =>
@@ -1548,7 +1524,8 @@
   }
 
   /* ---------- 전체 검색 ---------- */
-  const SR_TYPES = [["hunt", "사냥터"], ["quest", "퀘스트"], ["topic", "직업·주제"], ["calc", "계산기"], ["me", "내 캐릭터"], ["intro", "입문 코스"], ["faq", "질문"], ["words", "용어"], ["guides", "디스코드 공략"], ["videos", "영상"], ["news", "패치"]];
+  // 결과 순서: 답 카드가 되는 것(퀘스트 줄 · 질문)이 먼저, 그다음 사냥터 · 읽을거리 · 공략 · 영상 · 패치.
+  const SR_TYPES = [["quest", "퀘스트"], ["faq", "질문"], ["hunt", "사냥터"], ["topic", "직업·주제"], ["intro", "입문 코스"], ["words", "용어"], ["guides", "디스코드 공략"], ["videos", "영상"], ["news", "패치"], ["calc", "계산기"], ["me", "내 캐릭터"]];
   const SR_NAME = Object.fromEntries(SR_TYPES);
   let INDEX = null;
   function buildIndex() {
@@ -1604,17 +1581,30 @@
       .map((x) => x.e);
   }
   let lastResults = [];
-  const SR_SHOW = 6;
+  const SR_SHOW = 6, SR_ANS = 3;
+  // 찾기 화면(v-home) 안, 검색 칸 바로 아래에 그려요. 맨 위는 답 카드(제목이 맞는 퀘스트 줄·질문부터 SR_ANS개), 그 아래는 종류별 목록.
   function renderSearch() {
     const q = state.sq.trim();
     const res = searchAll(q);
     lastResults = res;
-    const re = qRe(q);
-    const groups = SR_TYPES.map(([t, n]) => [t, n, res.filter((r) => r.type === t)]).filter(([, , a]) => a.length);
-    $("b-search").innerHTML = `<div class="sec-head"><h2>"${esc(q)}" 검색 결과</h2><p>${res.length
-      ? `${res.length}개를 찾았어요. 띄어쓰기는 무시하고, 낱말 일부만 맞아도 찾아요. 결과를 누르면 그 자리로 가고, 「검색 결과로 돌아가기」로 여기에 돌아와요.`
-      : "찾는 내용이 없어요. 낱말을 줄이거나 다른 말로 찾아보세요(예: 용궁, 십억경, 남문행자)."}</p></div>
-      ${groups.length ? `<div class="sr-jump">${groups.map(([t, n, a]) => `<button class="chip" type="button" data-sr-jump="${t}">${n}<span class="n">${a.length}</span></button>`).join("")}</div>` : ""}
+    const re = qRe(q), nq = norm(q);
+    const ansHits = res.filter((r) => r.type === "quest" || r.type === "faq");
+    // 답 카드 순서: 이름이 검색어와 같은 것(괄호 안 설명은 빼고 견줘요) → 검색어로 시작 → 이름에 들어 있음 → 본문에만 있음.
+    const rk = (r) => { const t = r.nt.replace(/\(.*?\)/g, ""); return t === nq ? 0 : t.startsWith(nq) ? 1 : r.nt.includes(nq) ? 2 : 3; };
+    const top = ansHits.map((r, i) => ({ r, i })).sort((a, b) => rk(a.r) - rk(b.r) || a.i - b.i).slice(0, SR_ANS).map((x) => x.r);
+    const cards = top.map((r) => {
+      const quest = /^k-(\w+)$/.exec(r.go), faq = /^faq-(\d+)$/.exec(r.go);
+      if (quest && KB_BY[quest[1]] && KB_BY[quest[1]].w) return ansQuest(KB_BY[quest[1]], { head: true, more: true });
+      if (faq && CONTENT.faq[Number(faq[1])]) return ansFaq(CONTENT.faq[Number(faq[1])], "", { head: true });
+      return "";
+    }).join("");
+    const rest = res.filter((r) => !top.includes(r));
+    const groups = SR_TYPES.map(([t, n]) => [t, n, rest.filter((r) => r.type === t)]).filter(([, , a]) => a.length);
+    $("b-search").innerHTML = `<div class="sr-top"><p class="sr-head" id="sr-head">${res.length
+      ? `"${esc(q)}" · ${res.length}개를 찾았어요.`
+      : `"${esc(q)}"에 맞는 내용이 없어요. 낱말을 줄이거나 다른 말로 찾아보세요.`}</p>
+      ${cards ? `<div class="sr-ans" id="sr-ans">${cards}</div>` : ""}</div>
+      ${groups.length > 1 ? `<div class="sr-jump">${groups.map(([t, n, a]) => `<button class="chip" type="button" data-sr-jump="${t}">${n}<span class="n">${a.length}</span></button>`).join("")}</div>` : ""}
       ${groups.map(([t, n, a]) => {
         const more = state.sMore.has(t);
         const shown = more ? a : a.slice(0, SR_SHOW);
@@ -1626,60 +1616,185 @@
   let sqTimer = 0;
   function showSearch(keepScroll) {
     goSeq++;
-    if (state.view !== "search") {
-      state.preSearch = state.view === "pick" ? "me" : currentRoute();
-      state.sMore.clear();
-    }
+    if (state.view !== "search") state.sMore.clear();
     state.view = "search";
     state.back = null;
     renderView();
     if (!keepScroll) scrollTo({ top: 0, behavior: "auto" });
   }
-  function endSearch() {
-    const r = state.preSearch || "me";
-    state.preSearch = null;
-    go(r);
+  // 검색 칸을 비우면 찾기 화면으로 돌아가요(칸은 그대로 있어서 치던 자리가 유지돼요).
+  function endSearch() { go("home"); }
+  // 검색할 자료를 미리 받기 시작해요(실패는 실제로 찾을 때 알려요).
+  function prefetch(parts) { if (LAZY) parts.forEach((p) => fetchPart(p).catch(() => {})); }
+  function runSearch(word) {
+    $("sq").value = word;
+    state.sq = word;
+    clearTimeout(sqTimer);
+    withParts(NEED.search, () => { if (state.sq.trim()) showSearch(false); });
+  }
+
+  /* ---------- 출처: 문장마다 붙은 칩을 카드마다 「출처 N곳」 하나로 접어요. 「확인 필요」와 「받는 곳」 칩은 그대로 둬요. ---------- */
+  const SRC_RE = /\s*<(span|a) class="src(?! s-check| s-where)[^"]*"[^>]*>[^<]*<\/\1>/g;
+  function splitSrc(html) {
+    const chips = [], seen = new Set();
+    const body = String(html || "").replace(SRC_RE, (m) => {
+      const k = plain(m).trim() + (/href="([^"]*)"/.exec(m) || ["", ""])[1];
+      if (!seen.has(k)) { seen.add(k); chips.push(m.trim()); }
+      return "";
+    });
+    return { body, chips };
+  }
+  const srcFold = (chips) => (chips.length ? `<details class="srcfold"><summary>출처 ${chips.length}곳</summary><p>${chips.join("")}</p></details>` : "");
+  // 그려진 화면에서 아직 안 접힌 칩을 가까운 카드(없으면 그 문단·목록 뒤)에 모아요. 화면이 바뀔 때마다 불려요.
+  const FOLD_BOX = ".ans, .diff-i, .dcard, .card2, .panel, .callout, .tl-b, .nextbox, .word, .cw-body, .more-b, .fold-b, .kc-box, .kc-lede, .gd-pane, .calc-st, .steps > li, .news > li, .newsmini > li";
+  function foldSources(root) {
+    const chips = [...root.querySelectorAll(".src")].filter((c) => !c.classList.contains("s-check") && !c.classList.contains("s-where") && !c.closest(".srcfold, summary, .legend"));
+    if (!chips.length) return;
+    const groups = new Map();
+    chips.forEach((c) => {
+      const box = c.closest(FOLD_BOX);
+      const after = box ? null : c.closest("ul, ol, .table-box, dl, p, h3, h4, div");
+      const key = box || after;
+      if (!key) return;
+      if (!groups.has(key)) groups.set(key, { box, after, chips: [] });
+      groups.get(key).chips.push(c);
+    });
+    groups.forEach(({ box, after, chips: cs }) => {
+      let f = box ? [...box.children].find((x) => x.classList.contains("srcfold"))
+        : (after.nextElementSibling && after.nextElementSibling.classList.contains("srcfold") ? after.nextElementSibling : null);
+      if (!f) {
+        f = document.createElement("details");
+        f.className = "srcfold";
+        f.innerHTML = "<summary></summary><p></p>";
+        if (box) box.appendChild(f); else after.after(f);
+      }
+      const list = f.querySelector("p");
+      const keyOf = (x) => x.textContent.trim() + (x.getAttribute("href") || "");
+      const have = new Set([...list.children].map(keyOf));
+      cs.forEach((c) => { const k = keyOf(c); if (have.has(k)) c.remove(); else { have.add(k); list.appendChild(c); } });
+      f.querySelector("summary").textContent = `출처 ${list.children.length}곳`;
+    });
+  }
+
+  /* ---------- 답 카드: 질문 → 짧은 답 → 「확인 필요」 → 어디서(누구에게·위치·조건) → 유튜브·디스코드 원문 → 출처 N곳 ---------- */
+  // 원문 바로가기. 유튜브는 영상으로 바로, 디스코드는 공략 글이면 그 글로, 공지·패치노트·질문게시판이면 서버까지만 가요.
+  function origLinks(vids, gids, chips) {
+    const out = [];
+    const v = (vids || []).find((id) => byId[id]);
+    if (v) out.push(`<a href="${ytUrl(v)}" target="_blank" rel="noopener"><span>유튜브 원문</span><b>${esc(byId[v].title)} ↗</b></a>`);
+    const g = (gids || []).map((id) => GUIDE_BY_ID[id]).find((x) => x && x.url);
+    if (g) out.push(`<a href="${g.url}" target="_blank" rel="noopener"><span>디스코드 원문</span><b>${bare(g.title)} ↗</b></a>`);
+    else {
+      const label = (chips || []).map((c) => plain(c).trim()).find((t) => /^(공지|FAQ|운영진|운영|질문게시판|유저)/.test(t));
+      if (label) out.push(`<a href="${CONTENT.discord}" target="_blank" rel="noopener"><span>디스코드 원문</span><b>${label} ↗</b></a>`);
+    }
+    return out.join("");
+  }
+  const whereRows = (rows) => `<dl class="ans-where">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+  // 퀘스트 도감 한 줄(받는 곳이 있는 카드). o.head: 종류와 이름을 카드 안에 적어요(검색 결과). o.more: 도감으로 가는 버튼.
+  function ansQuest(c, o) {
+    o = o || {};
+    const w = c.w, src = splitSrc(w.src);
+    const rows = [["누구에게", noData(w.npc)], ["위치", noData(w.where)]];
+    if (w.cond) rows.push(["조건", w.cond]);
+    if (c.key === "tb") {
+      const t = WHERE_BY[CONTENT.stageTb[state.stage]];
+      if (t) rows.push([`${S[state.stage]} 토벌대장`, `${t.npc} · ${t.where}`]);
+    }
+    if (w.reset) rows.push(["초기화", w.reset]);
+    const diff = w.conflict || (w.sure === "확인 필요" ? w.detail : "");
+    const check = w.sure === "확인 필요" || w.conflict ? `<p class="ans-check"><b>확인 필요</b>${diff || "자료끼리 달라요."}</p>` : "";
+    const note = w.sure === "유저 답" ? `<p class="ans-note">운영진 자료에는 없고 유저 답만 있어요.</p>` : w.sure === "자료에 없음" ? `<p class="ans-note">받는 곳이 자료에 없어요.</p>` : "";
+    const extra = src.body.trim();
+    return `<article class="ans">
+      ${o.head ? `<p class="ans-who">퀘스트 · ${QKIND_NAME[QKIND_SLUG[w.kind]]}</p><h3>${c.title}</h3>` : ""}
+      <p class="ans-a${w.how ? "" : " none"}">${w.how || "하는 법은 자료에 없어요."}</p>
+      ${check}${note}
+      ${whereRows(rows)}
+      ${w.detail && w.detail !== diff ? `<p class="ans-note">${w.detail}</p>` : ""}
+      <p class="ans-orig">${origLinks(c.videos, c.guides, src.chips)}${o.more ? `<button type="button" data-where-go="${c.key}"><span>더 보기</span><b>퀘스트 도감에서 자세히 →</b></button>` : ""}</p>
+      ${src.chips.length ? srcFold(src.chips) : extra ? `<details class="srcfold"><summary>출처</summary><p>${extra}</p></details>` : ""}
+    </article>`;
+  }
+  // 질문 하나. 답에 받는 곳 칩([어디:키])이 있으면 그 퀘스트 줄의 「어디서」를 같이 펼쳐요.
+  function ansFaq(f, qRaw, o) {
+    o = o || {};
+    const s = splitSrc(f.a);
+    const keys = [...s.body.matchAll(/data-where-go="(\w+)"/g)].map((m) => m[1]).filter((k) => WHERE_BY[k]);
+    const body = s.body.replace(/\s*<a class="src s-where go"[^>]*>[^<]*<\/a>/g, "");
+    const w = keys.length ? WHERE_BY[keys[0]] : null;
+    const rows = w ? [["누구에게", noData(w.npc)], ["위치", noData(w.where)], ...(w.cond ? [["조건", w.cond]] : []), ...(w.reset ? [["초기화", w.reset]] : [])] : [];
+    const vids = [...f.a.matchAll(/href="#([\w-]{11})" data-jump/g)].map((m) => m[1]);
+    const gids = [...f.a.matchAll(/data-guide-go="(\d+)"/g)].map((m) => m[1]);
+    const orig = origLinks(vids, gids, s.chips) + (w ? `<button type="button" data-where-go="${keys[0]}"><span>어디서</span><b>${w.name} →</b></button>` : "");
+    return `<article class="ans">
+      ${o.head ? `<p class="ans-who">질문 · ${f.topic}</p><h3>${f.q}</h3>` : ""}
+      <div class="ans-a">${highlight(body, qRaw)}</div>
+      ${rows.length ? whereRows(rows) : ""}
+      ${orig ? `<p class="ans-orig">${orig}</p>` : ""}
+      ${srcFold(s.chips)}
+    </article>`;
+  }
+
+  /* ---------- 찾기(첫 화면): 약속 → 길잡이에게 묻기 → 둘러보기 → 자주 찾는 질문 · 봉황은 이게 달라요 · 최근 바뀐 것 ---------- */
+  const srcText = (h) => [...String(h).matchAll(/>([^<]+)<\/(?:span|a)>/g)].map((m) => m[1]).join(" · ");
+  function renderHome() {
+    const H = CONTENT.home, n = H.counts;
+    $("home-ex").innerHTML = `<span>예시</span>${H.examples.map((w) => `<button class="chip" type="button" data-ex="${esc(w)}">${esc(w)}</button>`).join("")}`;
+    $("home-quick").innerHTML = [["intro", "처음이에요", "입문 코스 5편"], ["hunt", "사냥터", `${n.hunt}곳`], ["quest", "퀘스트·하루 일", `${n.quest}개`], ["calc", "승급 계산기", "1~5차"], ["topics", "직업·주제", "네 직업"]]
+      .map(([r, t, c]) => `<a href="#${r}" data-nav="${r}">${t} <b>${c}</b></a>`).join("");
+    const win = (id, title, body) => `<section class="win" id="${id}" aria-label="${title}"><div class="win-tb"><h2>${title}</h2><i class="win-x" aria-hidden="true"></i></div><div class="win-b">${body}</div></section>`;
+    const faq = H.faq.map((f) => `<li><a class="q" href="#faq-${f.i}" data-tab-go="faq-${f.i}">${f.q}</a><p class="x">${f.a}</p></li>`).join("");
+    const diff = CONTENT.diff.slice(0, CONTENT.diffHome).map((d) => `<li><a class="q" href="#diff-${d.key}" data-tab-go="diff-${d.key}">${d.title}</a><p class="x">${d.text}</p><p class="s">${srcText(d.src)}</p></li>`).join("");
+    const recent = H.recent.map((r) => `<li><p class="d">${r.d}</p><a class="q" href="#n-${r.d}" data-tab-go="lib-news#n-${r.d}">${r.t}</a><p class="x">${r.x}</p></li>`).join("");
+    $("home-cols").innerHTML =
+      win("hw-faq", "자주 찾는 질문", `<ul class="hl">${faq}</ul><a class="hl-more" href="#lib-faq" data-nav="lib-faq">질문 ${n.faq}개 모두 보기</a>`)
+      + win("hw-diff", "봉황은 이게 달라요", `<p class="hl-sub">공식 공지·패치노트가 「신규」「대신」이라고 직접 말한 것만 모았어요.</p><ul class="hl">${diff}</ul><a class="hl-more" href="#diff" data-nav="diff">${CONTENT.diff.length}개 모두 보기</a>`)
+      + win("hw-news", "최근 바뀐 것", `<ul class="hl">${recent}</ul><a class="hl-more" href="#lib-news" data-nav="lib-news">패치 기록 모두 보기</a>`);
+    $("b-search").innerHTML = "";
+  }
+  /* ---------- 봉황은 이게 달라요(전체 목록). 자료는 content_diff.py ---------- */
+  function renderDiff() {
+    $("b-diff").innerHTML = `<p class="win-lead">공식 공지·패치노트·자주묻는질문이 「신규」「추가」「대신」「이제부터」라고 직접 말한 것만 모았어요. 옛 바람 자료나 짐작으로 견준 말은 넣지 않았어요.</p>
+      <ul class="diff-list">${CONTENT.diff.map((d) => `<li class="diff-i" id="diff-${d.key}"><h3>${d.title}</h3><p>${d.text}</p>
+        <p class="diff-said"><b>공식 글이 한 말</b>${d.said}</p>${d.to ? `<p class="diff-to">${d.to}</p>` : ""}${srcFold(splitSrc(d.src).chips)}</li>`).join("")}</ul>`;
   }
 
   /* ---------- 메뉴: 위쪽 가로 메뉴(넓은 화면) · 아래 탭바(좁은 화면) · 가이드 하위 탭 ---------- */
   const menuOf = (v) => MENU_OF[v] || null;
   // 지금 화면의 가이드 하위 탭 주소
   function guideTab() {
-    return state.view === "guide" ? "guide" : state.view === "intro" ? "intro" : state.view === "kb" ? "topics" : state.view === "lib" ? "lib-" + state.lib : null;
+    return state.view === "guide" ? "guide" : state.view === "intro" ? "intro" : state.view === "kb" ? "topics" : state.view === "diff" ? "diff" : state.view === "lib" ? "lib-" + state.lib : null;
   }
   function renderNav() {
     const cur = menuOf(state.view);
     $("nav").innerHTML = MENUS.map(([m, n]) => `<button class="nv" type="button" data-nav="${m}" aria-current="${m === cur ? "page" : "false"}">${n}</button>`).join("");
     document.querySelectorAll("#tabbar [data-nav]").forEach((b) => b.setAttribute("aria-current", b.dataset.nav === cur ? "page" : "false"));
-    $("me-v").textContent = `${state.cls} · ${S[state.stage]}`;
-    $("cls-opts").innerHTML = C.map((c) =>
-      `<button class="opt" type="button" data-cls="${c}" aria-pressed="${c === state.cls}">${c}</button>`).join("");
-    $("stage-opts").innerHTML = S.map((s, i) =>
-      `<button class="opt" type="button" data-stage-go="${i}" aria-pressed="${i === state.stage}">${s}</button>`).join("");
-    syncPanelFields();
+    // 내 직업으로 거르기: 전체(안 고름)거나 직업 하나. 승급·레벨·체력·마력은 「내 캐릭터」 화면에서 넣어요.
+    const js = $("job-sel");
+    if (!js.options.length) js.innerHTML = `<option value="">전체</option>${C.map((c) => `<option value="${c}">${c}</option>`).join("")}`;
+    js.value = state.picked ? state.cls : "";
     const gt = guideTab();
     $("guide-tabs").hidden = cur !== "guide";
     $("guide-tabs").innerHTML = cur !== "guide" ? "" : GTABS.map(([r, n]) =>
       `<button class="subtab" type="button" role="tab" id="gt-${r.replace("lib-", "")}" data-nav="${r}" aria-selected="${r === gt}" tabindex="${r === gt ? 0 : -1}">${n}</button>`).join("");
-  }
-  // 위쪽 「내 캐릭터」 패널의 레벨·체력·마력 칸을 저장값에 맞춰요(치고 있는 칸은 건드리지 않아요).
-  function syncPanelFields() {
-    const v = (n) => (n == null ? "" : String(n));
-    const up = state.stage > 0;
-    for (const [id, val] of [["mp-lv", up ? "" : v(state.lv)], ["mp-hp", v(state.hp)], ["mp-mp", v(state.mp)]]) {
-      const el = $(id);
-      if (document.activeElement !== el && parseNum(el.value) !== (val === "" ? null : Number(val))) el.value = val;
-    }
-    $("mp-lv").disabled = up;
-    $("mp-lv").placeholder = up ? "99" : "1~99";
+    const mt = state.view === "calc" ? "calc" : "me";
+    $("me-tabs").hidden = cur !== "me";
+    $("me-tabs").innerHTML = cur !== "me" ? "" : METABS.map(([r, n]) =>
+      `<button class="subtab" type="button" role="tab" id="mt-${r}" data-nav="${r}" aria-selected="${r === mt}" tabindex="${r === mt ? 0 : -1}">${n}</button>`).join("");
   }
 
   /* ---------- Routing ---------- */
-  const RENDER = { pick: renderPick, me: renderMe, hunt: renderHunt, quest: renderQuest, calc: renderCalc, guide: renderGuide, intro: renderIntro, kb: renderKb, lib: renderLib, search: renderSearch };
+  const RENDER = { home: renderHome, me: renderMe, hunt: renderHunt, quest: renderQuest, calc: renderCalc, guide: renderGuide, intro: renderIntro, kb: renderKb, diff: renderDiff, lib: renderLib, search: renderSearch };
   function renderView() {
-    VIEWS.forEach((v) => { $("v-" + v).hidden = v !== state.view; });
+    // 검색 결과는 찾기 화면 안에 그려요(검색 칸이 그대로 있어야 치던 글자가 안 끊겨요).
+    const searching = state.view === "search", sec = searching ? "home" : state.view;
+    VIEWS.forEach((v) => { $("v-" + v).hidden = v !== sec; });
+    $("v-home").classList.toggle("searching", searching);
     renderNav();
+    if (searching && !$("home-ex").innerHTML) renderHome();
     RENDER[state.view]();
+    foldSources($("views"));
     const b = state.back;
     $("backbar").hidden = !b;
     if (b) $("back-btn").textContent = b.search != null ? `← "${b.search}" 검색 결과로 돌아가기` : `← ${b.label}${ro(b.label)} 돌아가기`;
@@ -1690,7 +1805,9 @@
   }
   function currentRoute() {
     switch (state.view) {
+      case "home": case "search": return "home";
       case "me": return "me";
+      case "diff": return "diff";
       case "hunt": return state.huntBand === "all" ? "hunt" : "hunt-" + state.huntBand;
       case "quest": return state.questKind === "all" ? "quest" : "quest-" + state.questKind;
       case "calc": return "calc";
@@ -1698,13 +1815,14 @@
       case "intro": return "intro-" + state.introStep;
       case "kb": return state.kbClass ? "k-class-" + SLUG[state.kbClass] : "topics";
       case "lib": return "lib-" + state.lib;
-      case "pick": return "pick";
-      default: return "search";
+      default: return "home";
     }
   }
   function routeLabel() {
     switch (state.view) {
+      case "home": return "찾기";
       case "me": return "내 캐릭터";
+      case "diff": return "봉황은 이게 달라요";
       case "hunt": return state.huntBand === "all" ? "사냥터 도감" : `사냥터 도감 ${BAND_NAME[state.huntBand]}`;
       case "quest": return state.questKind === "all" ? "퀘스트 도감" : `퀘스트 도감 ${QKIND_NAME[state.questKind]}`;
       case "calc": return "승급 계산기";
@@ -1732,8 +1850,10 @@
     let m;
     let view = null, set = null, act = null;
     const keepBack = opts.from || null;
-    if (h === "me") view = "me";
-    else if (h === "pick") view = "pick";
+    if (h === "home") view = "home";
+    else if (h === "me") view = "me";
+    else if (h === "diff") view = "diff";
+    else if ((m = /^diff-(\w+)$/.exec(h)) && CONTENT.diff.some((d) => d.key === m[1])) { view = "diff"; focus = focus || h; }
     else if (h === "hunt") { view = "hunt"; set = () => { state.huntBand = "all"; }; }
     else if ((m = /^hunt-(\w+)$/.exec(h)) && BAND_NAME[m[1]]) { view = "hunt"; set = () => { state.huntBand = m[1]; }; }
     else if (h === "quest") { view = "quest"; set = () => { state.questKind = "all"; }; }
@@ -1760,7 +1880,7 @@
     // 그 화면에 쓸 자료를 아직 안 받았으면 받은 뒤에 다시 와요. 그사이 다른 곳으로 가면 이 이동은 버려요.
     const seq = ++goSeq;
     if (later(needOf(h), () => { if (seq === goSeq) go(route, opts); })) return true;
-    closeTerm(); closeMe();
+    closeTerm();
     state.back = keepBack;
     clearSearchBox();
     if (act) { act(); return true; }
@@ -1775,8 +1895,6 @@
   function clearSearchBox() {
     state.sq = "";
     $("sq").value = "";
-    $("bar").classList.remove("find-open");
-    $("find-btn").setAttribute("aria-expanded", "false");
   }
   // 카드 하나 열기: 받는 곳이 있는 카드는 퀘스트 도감, 없는 주제 카드는 가이드 › 직업·주제에서 펼쳐요.
   function openCard(key) {
@@ -1823,19 +1941,6 @@
     root.setProperty("--bar-h", top + back + "px");
   }
 
-  /* ---------- 내 캐릭터 panel ---------- */
-  function openMe() {
-    $("me-panel").hidden = false;
-    $("me-btn").setAttribute("aria-expanded", "true");
-    const cur = $("cls-opts").querySelector('[aria-pressed="true"]');
-    if (cur) cur.focus({ preventScroll: true });
-  }
-  function closeMe(restore) {
-    if ($("me-panel").hidden) return;
-    $("me-panel").hidden = true;
-    $("me-btn").setAttribute("aria-expanded", "false");
-    if (restore) $("me-btn").focus({ preventScroll: true });
-  }
   function rerenderKeep() {
     const y = scrollY;
     renderView();
@@ -1875,38 +1980,17 @@
   /* ---------- Events ---------- */
   document.addEventListener("click", (e) => {
     const t = e.target;
-    if (!t.closest(".me-wrap") && !t.closest("[data-me-open]")) closeMe();
-    if (t.closest("#me-btn")) { if ($("me-panel").hidden) openMe(); else closeMe(); return; }
-    if (t.closest("#me-done")) { closeMe(true); return; }
-    if (t.closest("[data-me-open]")) { e.preventDefault(); openMe(); return; }
     if (t.closest("#back-btn")) { goBack(); return; }
     if (t.closest("#load-retry")) { const f = retryLoad; retryLoad = null; loadNote(""); if (f) f(); return; }
     if (t.closest("#load-reload")) { location.reload(); return; }
     if (t.closest("#theme-btn")) { state.theme = state.theme === "light" ? "dark" : "light"; applyTheme(); save(); return; }
-    if (t.closest("#find-btn")) {
-      const open = !$("bar").classList.contains("find-open");
-      $("bar").classList.toggle("find-open", open);
-      $("find-btn").setAttribute("aria-expanded", String(open));
-      measureBar();
-      if (open) $("sq").focus(); else if (!state.sq.trim() && state.view === "search") endSearch();
-      return;
-    }
+    // 찾기: 「찾기」 버튼과 예시 검색어
+    if (t.closest("#sq-go")) { const v = $("sq").value; if (v.trim()) runSearch(v); else $("sq").focus(); return; }
+    const ex = t.closest("[data-ex]");
+    if (ex) { runSearch(ex.dataset.ex); return; }
     const term = t.closest(".term[data-term]");
     if (term) { withParts(["words"], () => showTerm(term.dataset.term, term)); return; }
     if (!$("pop").hidden && !t.closest("#pop")) closeTerm();
-    // 처음 화면
-    const pc = t.closest("[data-pick-cls]");
-    if (pc) { state.cls = pc.dataset.pickCls; pickTouched.cls = true; renderPick(); return; }
-    const ps = t.closest("[data-pick-stage]");
-    if (ps) { state.stage = Number(ps.dataset.pickStage); pickTouched.stage = true; renderPick(); return; }
-    if (t.closest("[data-pick-go]") || t.closest("[data-pick-skip]")) {
-      if (t.closest("[data-pick-skip]")) { state.cls = "전사"; state.stage = 0; }
-      state.picked = true; save(); go("me"); return;
-    }
-    if (t.closest("[data-pick-new]")) {
-      if (!pickTouched.stage) state.stage = 0;
-      state.picked = true; state.introStep = 1; save(); go("intro-1"); return;
-    }
     // 검색 결과
     const sr = t.closest("[data-sr]");
     if (sr) {
@@ -2071,10 +2155,10 @@
     if (k === "lv" && n != null) n = Math.max(1, Math.min(99, n));
     if (state[k] === n) return;
     state[k] = n;
-    if (el.closest("#b-pick")) return;   // 처음 화면은 「시작하기」를 누를 때 저장해요.
     state.picked = true;
     save();
-    if (el.closest("#me-panel")) rerenderKeep(); else renderMeCards();
+    renderNav();
+    renderMeCards();
   });
   for (const [id, key] of [["calc-hp", "calcHp"], ["calc-mp", "calcMp"], ["calc-rate", "calcRate"]]) {
     $(id).addEventListener("input", (e) => {
@@ -2099,13 +2183,13 @@
     const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
     if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
-      if (FOLD.matches) { $("bar").classList.add("find-open"); $("find-btn").setAttribute("aria-expanded", "true"); measureBar(); }
+      // 검색 칸은 찾기 화면에 있어요. 다른 화면에서는 찾기로 먼저 가요.
+      if (state.view !== "home" && state.view !== "search") go("home");
       $("sq").focus();
       $("sq").select();
       return;
     }
     if (e.key === "Escape" && !$("pop").hidden) closeTerm(true);
-    else if (e.key === "Escape" && !$("me-panel").hidden) closeMe(true);
     else if (e.key === "Escape" && e.target.id === "sq") e.target.blur();
   });
   // 검색칸(전체 검색, 공략·영상·질문·용어 안에서 찾기)은 모두 이걸로 묶어요. get은 지금 찾은 말, run은 새 말로 찾기.
@@ -2141,14 +2225,23 @@
       else if (state.view === "search") endSearch();
     }, 120);
   }, (e) => e.target.blur());
-  // 검색창에 들어가면 검색할 자료를 미리 받기 시작해요(실패는 실제로 찾을 때 알려요).
-  $("sq").addEventListener("focus", () => { if (LAZY) NEED.search.forEach((p) => fetchPart(p).catch(() => {})); });
+  // 검색 칸에 들어가면 검색할 자료를 모두 미리 받기 시작해요.
+  $("sq").addEventListener("focus", () => prefetch(NEED.search));
+  // 내 직업으로 거르기
+  $("job-sel").addEventListener("change", (e) => {
+    const v = e.target.value;
+    if (C.includes(v)) { state.cls = v; state.picked = true; } else state.picked = false;
+    state.others.clear();
+    save();
+    rerenderKeep();
+  });
   $("guide-tabs").addEventListener("keydown", (e) => {
     const fwd = e.key === "ArrowRight", bk = e.key === "ArrowLeft";
     if (!fwd && !bk) return;
     e.preventDefault();
     const i = GTABS.findIndex(([r]) => r === guideTab());
     const next = GTABS[(i + (fwd ? 1 : GTABS.length - 1)) % GTABS.length][0];
+    if (next === "diff") { go(next); const b = $("gt-diff"); if (b) b.focus(); return; }
     const to = next === "intro" ? "intro-" + state.introStep : next;
     go(to);
     withParts(needOf(to), () => { const b = $("gt-" + next.replace("lib-", "")); if (b) b.focus(); });
@@ -2263,7 +2356,8 @@
   // 자료 기준 날짜: 패치 기록의 가장 최근 날짜(MM-DD). 영상 수는 영상 목록에서.
   {
     const [mm, dd] = CONTENT.news[0][0].split("-");
-    $("asof-top").textContent = `${mm}.${dd} 기준`;
+    const n = CONTENT.home.counts;
+    $("status").innerHTML = `<span>자료 <b>${mm}.${dd}</b> 기준</span><span>사냥터 <b>${n.hunt}</b></span><span>퀘스트 <b>${n.quest}</b></span><span>질문 <b>${n.faq}</b></span><span>공략 글 <b>${n.guides}</b></span><span>공식 영상 <b>${n.videos}</b></span>`;
     $("asof-foot").textContent = `${Number(mm)}월 ${Number(dd)}일 패치`;
     $("asof-videos").textContent = String(DATA.length);
   }
@@ -2271,4 +2365,19 @@
   applyTheme();
   loadChecks();
   const start = decodeURIComponent(location.hash.slice(1));
-  if (!(start && go(start))) go(state.picked ? "me" : "pick");
+  if (!(start && go(start))) go("home");
+  // 화면이 바뀔 때마다(줄을 펼치거나 자료를 더 받아 그릴 때도) 새로 그려진 출처 칩을 접어요.
+  {
+    let foldQueued = false;
+    new MutationObserver(() => {
+      if (foldQueued) return;
+      foldQueued = true;
+      requestAnimationFrame(() => { foldQueued = false; foldSources($("views")); });
+    }).observe($("views"), { childList: true, subtree: true });
+  }
+  // 첫 화면이 검색이라, 화면이 한가해지면 답 카드에 쓰는 묶음(퀘스트 도감·질문)을 미리 받아 둬요.
+  // 나머지(사냥터·입문·용어·공략·영상·패치)는 검색 칸에 들어갈 때 받아요. 데이터 절약 모드면 미리 받지 않아요.
+  if (LAZY && !(navigator.connection && navigator.connection.saveData)) {
+    const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 4000 }) : (f) => setTimeout(f, 1500);
+    idle(() => prefetch(["kb", "faq"]));
+  }
