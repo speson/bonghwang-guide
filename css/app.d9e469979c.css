@@ -611,7 +611,10 @@
   }
   .sv-track button:hover .sv-dot { border-color: var(--ink); }
   .past .sv-dot { background: var(--ink); border-color: var(--ink); }
-  .now .sv-dot { border-radius: 0; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  /* 지금 단계: 금빛 테두리 네모 칸 안에 도트 봉황. 봉황은 도트 1칸 = 1px(23×21)로 그려야 뭉개지지 않아서, 이 칸만 줄이지 않고 32px 그대로 써요.
+     바탕은 밝은 화면에서도 어두운 색(--edge)이에요. 봉황의 주황·금빛이 밝은 바탕에서는 흐려 보여서요. */
+  .now .sv-dot { border-radius: 0; background: var(--edge); border-color: var(--accent); transform: none; }
+  .sv-track .sv-dot .pxm { display: block; width: 23px; height: 21px; }
   .sv-s { font-family: var(--f-mono); font-size: 12px; color: var(--faint); }
   .sv-t { font-size: 14px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .now .sv-s { color: var(--muted); }
@@ -1008,7 +1011,7 @@
     .tabbar { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 2px solid var(--edge); }
     .tb { font-family: var(--f-mono); }
     .tb[aria-current="page"] { color: var(--accent); font-weight: 700; }
-    footer, .hero, .quick { padding-left: 8px; padding-right: 8px; }
+    footer, #v-home .hero, .quick { padding-left: 8px; padding-right: 8px; }
   }
   @media (max-width: 560px) { .jobf-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
@@ -1038,8 +1041,9 @@
   li > .srcfold, td > .srcfold { display: inline-block; margin: 0 0 0 6px; vertical-align: baseline; }
 
   /* 첫 화면(찾기) */
-  .hero { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 34px 0 6px; max-width: 780px; margin: 0 auto; }
-  .hero .pxm { width: 92px; height: 84px; }
+  /* 첫 화면(찾기)의 머리만이에요. .hero는 직업 페이지 머리도 쓰니 #v-home으로 좁혀요(안 좁히면 직업 페이지 승급 줄의 봉황까지 92px로 커져요). */
+  #v-home .hero { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 34px 0 6px; max-width: 780px; margin: 0 auto; }
+  #v-home .hero .pxm { width: 92px; height: 84px; }
   .hero-name { font-family: var(--f-mono); font-weight: 700; font-size: 17px; letter-spacing: 0.3em; margin: 0 -0.3em 0 0; color: var(--accent); line-height: 1.4; }
   .promise { font-family: var(--f-promise); font-weight: 800; font-size: clamp(25px, 4.3vw, 42px); line-height: 1.3; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
   .promise b { display: block; color: var(--accent); font-weight: 800; }
@@ -1073,8 +1077,8 @@
   #v-home.searching .hero, #v-home.searching .quick, #v-home.searching .home-cols { display: none; }
   #v-home.searching .ask { margin-top: 4px; }
   @media (max-width: 900px) {
-    .hero { padding-top: 20px; gap: 12px; }
-    .hero .pxm { width: 70px; height: 64px; }
+    #v-home .hero { padding-top: 20px; gap: 12px; }
+    #v-home .hero .pxm { width: 70px; height: 64px; }
     .home-cols { grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 24px; }
     .home-cols .win-b { padding: 2px 12px 14px; }
     .ask .win-b { padding: 12px; }
